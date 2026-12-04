@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { hasFeature } from '../../plans';
+import { AnnouncementContext, useAnnouncementFeed } from "../../live/announcements";
 import { unreadCount } from "../../live/orderLive";
 import { homePath } from "../../plans";
 import { readWindowSize, useHeaderState } from "./usestate/headerState";
@@ -114,10 +116,12 @@ const Header = (props) => {
   const staffName = String(props.staffEmployee?.name || "Staff Member").trim();
   const staffRole = String(props.staffEmployee?.role || "Staff").trim();
   const staffInitials = staffName.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  const announcementFeed = useAnnouncementFeed(staffMode, staffMode ? `staff:${props.staffEmployee?.id || ''}` : `admin:${loggedInEmail || adminProfileName}`, staffMode ? Boolean(props.staffFeatures?.includes('bulk_messaging')) : hasFeature('bulk_messaging'));
+  const totalUnread = (staffMode ? 0 : unread) + announcementFeed.unread;
   const today = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 
   return (
-    <div className={style.shell}>
+    <div className={`${style.shell} ${staffMode ? style.staffShell : ""}`}>
       <aside className={`${style.sider} ${sidebar ? style.siderOpen : ""}`}>
         <Link to={home} className={style.brand}>
           <img src={RestroscansLogo} alt="" />
@@ -140,9 +144,9 @@ const Header = (props) => {
 
           </div>
           <div className={style.topActions}>
-            {!staffMode && <NavLink to="/notification" className={style.iconBtn} aria-label="Notifications">
+            {<NavLink to="/notification" className={style.iconBtn} aria-label="Notifications">
               <FaBell />
-              {unread > 0 ? <span className={style.badge}>{unread > 9 ? "9+" : unread}</span> : null}
+              {totalUnread > 0 ? <span className={style.badge}>{totalUnread > 9 ? "9+" : totalUnread}</span> : null}
             </NavLink>}
             {!staffMode && adminSetting && adminSetting.adyant_support_link ? (
               <button type="button" className={style.textBtn} onClick={() => linkOpen(adminSetting.adyant_support_link)}>
@@ -178,7 +182,13 @@ const Header = (props) => {
             )}
           </div>
         </header>
-        <main className={`${style.workspace} workspace`}>{props.children}</main>
+        <main className={`${style.workspace} workspace`}><AnnouncementContext.Provider value={announcementFeed}>
+          {announcementFeed.unread > 0 && location.pathname !== '/notification' && announcementFeed.latestUnread && <div role="status" style={{ padding: '12px 16px', marginBottom: 12, border: '1px solid var(--border-color)', borderRadius: 9, background: 'var(--card-background-color)', overflowWrap: 'anywhere' }}>
+            <strong>{announcementFeed.latestUnread.priority === 'urgent' ? '⚠ ' : ''}{announcementFeed.latestUnread.title}</strong>
+            <p style={{ margin: '4px 0', whiteSpace: 'pre-wrap' }}>{announcementFeed.latestUnread.message}</p>
+            <Link to="/notification">View notifications</Link>
+          </div>}
+          {props.children}</AnnouncementContext.Provider></main>
       </div>
     </div>
   );

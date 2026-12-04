@@ -1,6 +1,4 @@
-
-
-.popupContainer{
+.popupContainer {
     width: 100%;
     height: 100vh;
     background-color: rgba(0, 0, 0, 0.6);
@@ -18,8 +16,8 @@
 
 
 
-.fade{
-     top: 0%;
+.fade {
+    top: 0%;
     /* display: block;
     transition: all .5s linear;
     -webkit-animation: fade .3s;
@@ -30,30 +28,30 @@
     0% {
         opacity: 0;
         transform: scale(0)
-   }
+    }
 
-   100% {
+    100% {
         opacity: 1;
         transform: scale(1)
-   }
+    }
 }
 
-.closeContainer{
+.closeContainer {
     width: 80%;
     height: 10%;
-    margin:0 auto;
+    margin: 0 auto;
     display: flex;
     justify-content: center;
 }
 
-.InformationBox{
+.InformationBox {
     width: 100%;
     height: 60%;
     margin: 0 auto;
 }
 
-.heading{
-    width:100%;
+.heading {
+    width: 100%;
     height: auto;
     /* background-color: black; */
     padding: 15px 0;
@@ -63,7 +61,7 @@
     letter-spacing: 1.2px;
 }
 
-.detailContainer{
+.detailContainer {
     /* height: 70%; */
     width: 100%;
     display: flex;
@@ -71,7 +69,7 @@
     /* justify-content: center; */
 }
 
-.buttonContainer{
+.buttonContainer {
     display: flex;
     justify-content: space-around;
     width: 100%;
@@ -79,7 +77,7 @@
     margin-top: 30px;
 }
 
-.fullSelectionBtn{
+.fullSelectionBtn {
     width: 80px;
     min-height: 30px;
     font-size: var(--font-size-md);
@@ -92,7 +90,7 @@
     box-shadow: 0 0 5px var(--text-color);
 }
 
-.halfSelectionBtn{
+.halfSelectionBtn {
     width: 48%;
     font-size: var(--font-size-sm);
     padding: 5px 0;
@@ -103,7 +101,7 @@
     box-shadow: 0 0 5px var(--text-color);
 }
 
-.productImg{
+.productImg {
     min-width: 100%;
     width: 95%;
     height: 80%;
@@ -112,7 +110,7 @@
     box-shadow: 0 0 2px var(--text-color);
 }
 
-.title{
+.title {
     width: 78%;
     font-size: var(--font-size-md);
     /* letter-spacing: 1px; */
@@ -121,18 +119,18 @@
     font-family: var(--font-family);
 }
 
-.titleContainer{
+.titleContainer {
     width: 98%;
     display: flex;
 }
 
-.quantityContainer{
+.quantityContainer {
     margin: 5px 0;
     background-color: var(--surface-color);
     overflow: hidden;
 }
 
-.sign{
+.sign {
     /* Added by - Rohan kansari - 30/4/23
        Reason - To align minus plus sign properly */
     align-self: center;
@@ -151,7 +149,7 @@
 
 /* cart page css */
 
-.cartContainer{
+.cartContainer {
     /* background-color: aqua; */
     height: max-content;
     display: flex;
@@ -160,16 +158,16 @@
     /* row-gap: 15px; */
     overflow-y: auto;
     overflow-x: hidden;
-    
+
 }
 
-.card{
+.card {
     position: relative;
-    width:auto;
+    width: auto;
     height: auto;
     overflow: auto;
     display: flex;
-    gap:10px;
+    gap: 10px;
     margin: 5px 10px;
     padding: 5px 5px;
     box-shadow: 0px 0px 5px var(--text-color);
@@ -177,7 +175,7 @@
     /* background-color: black; */
 }
 
-.cartTitle{
+.cartTitle {
     font-size: var(--font-size-lg);
     font-family: var(--font-family);
     letter-spacing: 1.7px;
@@ -186,18 +184,18 @@
     padding: 5px 0;
 }
 
-.imgContainer{
+.imgContainer {
     width: 22%;
     height: fit-content;
-    padding-top:1%;
+    padding-top: 1%;
     border-radius: var(--radius-md);
     overflow: hidden;
     position: relative;
 }
 
-.img{
+.img {
     width: 70px;
-    height:70px;
+    height: 70px;
     height: fit-content;
     /* Added by Rohan kansari - 6/7/23 
        Reason - to change position little bit to right  */
@@ -208,14 +206,15 @@
 }
 
 
-.type_img{
+.type_img {
     width: 15px;
     position: absolute;
     top: 8px;
     right: 4px;
     /* border-radius: 10px; */
 }
-.infomation{
+
+.infomation {
     width: 80%;
     display: flex;
     flex-direction: column;
@@ -224,18 +223,19 @@
 
 
 
-.title{
+.title {
     width: 90%;
     font-size: var(--font-size-sm);
     /* margin-top: 5px; */
     /* letter-spacing: 1px; */
     font-family: var(--font-family);
     padding: 0px 5px;
-    font-weight: 100 !important;    display: flex;
+    font-weight: 100 !important;
+    display: flex;
     justify-content: space-between;
 }
 
-.delete{
+.delete {
     width: 30px;
     height: 20px;
     display: flex;
@@ -243,14 +243,14 @@
     color: red;
 }
 
-.label{
+.label {
     font-size: var(--font-size-xs);
     letter-spacing: 1.5px;
     font-family: var(--font-family);
     font-weight: var(--font-weight-regular);
 }
 
-.price{
+.price {
     /* margin-top: 5px; */
     padding: 0px 5px;
     width: 50%;
@@ -259,15 +259,16 @@
     font-size: var(--font-size-sm);
     /* letter-spacing: 1.5px; */
     font-family: var(--font-family);
-    font-weight: 100 !important;}
+    font-weight: 100 !important;
+}
 
-.quantityContainer{
+.quantityContainer {
     background-color: var(--surface-color);
     overflow: hidden;
     display: flex;
 }
 
-.sign{
+.sign {
 
     /* Added by - Rohan kansari - 30/4/23
        Reason - To align minus plus sign properly */
@@ -284,7 +285,7 @@
     font-weight: 600;
 }
 
-.signPlus{
+.signPlus {
     min-width: 20px;
     /* min-height: 15px; */
     background-color: transparent;
@@ -293,10 +294,10 @@
     text-align: center;
     padding: 0px 0px;
     font-size: var(--font-size-lg);
-    font-weight:bolder;
+    font-weight: bolder;
 }
 
-.quantityText{
+.quantityText {
     padding: 5px 0;
     font-weight: 300;
 }
@@ -304,7 +305,7 @@
 
 
 
-.row1{
+.row1 {
     /* margin-top: 5px; */
     width: 90%;
     display: flex;
@@ -316,7 +317,7 @@
 
 }
 
-.row2{
+.row2 {
     /* margin-top: 5px; */
     width: 90%;
     display: flex;
@@ -328,7 +329,7 @@
 
 }
 
-.serve_size{
+.serve_size {
     padding: 0px 5px;
     width: 50%;
     display: flex;
@@ -340,7 +341,7 @@
 }
 
 
-.removeContainer{
+.removeContainer {
     position: absolute;
     width: 100%;
     height: 100%;
@@ -351,11 +352,11 @@
     flex-direction: column;
     justify-content: center;
     z-index: 10;
-    top:0;
-    left:0;
+    top: 0;
+    left: 0;
 }
 
-.warningText{
+.warningText {
     font-size: var(--font-size-md);
     letter-spacing: 1.4px;
     text-align: center;
@@ -368,7 +369,7 @@
     /* margin: auto; */
 }
 
-.deleteBtnContainer{
+.deleteBtnContainer {
     margin-top: 10px;
     width: 95%;
     height: auto;
@@ -377,7 +378,7 @@
     opacity: 1;
 }
 
-.btn{
+.btn {
     opacity: 1;
     width: 65px;
     padding: 0 4px;
@@ -388,12 +389,12 @@
     font-family: var(--font-family);
     font-weight: var(--font-weight-medium);
     background-color: var(--text-color);
-    margin-right:3px;
+    margin-right: 3px;
     border: none;
     border-radius: var(--radius-sm);
 }
 
-.halfWarning{
+.halfWarning {
     font-size: var(--font-size-md);
     font-family: var(--font-family);
     font-weight: var(--font-weight-medium);
@@ -417,7 +418,7 @@
     position: absolute;
     /* Added by Rohan Kansari - 7/7/23
        Reason - To give top margin in absolute ribbon  */
-    top:9px;
+    top: 9px;
     /*  End of code - Rohan kansari - 7/7/23 */
     left: -2px;
     z-index: 2;
@@ -425,9 +426,271 @@
     margin-right: 2px;
     text-align: center;
     writing-mode: vertical-rl;
-    text-orientation:sideways;
-    font-weight:500;
+    text-orientation: sideways;
+    font-weight: 500;
     transform: rotateY(0deg) rotate(180deg);
 }
 
 /* End of code - Rohan kansari - 6/7/23 - To design ribbon for best seller */
+/* Customer item detail and per-serving customization */
+.popupContainer {
+    position: fixed;
+    inset: 0;
+    bottom: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    justify-content: center;
+    padding: 14px;
+    box-sizing: border-box;
+}
+
+.closeContainer {
+    height: auto;
+    min-height: 38px;
+    justify-content: flex-end;
+    max-width: 560px;
+    width: 100%;
+    cursor: pointer;
+}
+
+.InformationBox {
+    height: auto;
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    max-width: 560px;
+    border-radius: 14px;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.detailContainer {
+    gap: 10px;
+}
+
+.card {
+    flex-wrap: wrap;
+}
+
+.InformationBox :global(.rs-popup-overview) {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(128, 128, 128, .08);
+    margin-bottom: 12px;
+}
+
+.InformationBox :global(.rs-popup-hero) {
+    width: 105px;
+    height: 105px;
+    object-fit: cover;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.InformationBox :global(.rs-popup-overview-copy) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.InformationBox :global(.rs-popup-overview-copy h3) {
+    margin: 0 0 6px;
+    font-size: 18px;
+}
+
+.InformationBox :global(.rs-popup-overview-copy p) {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.InformationBox :global(.rs-popup-note-label) {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.InformationBox :global(.rs-popup-note) {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 60px;
+    padding: 10px;
+    margin-top: 6px;
+    border: 1px solid #c9c9c9;
+    border-radius: 8px;
+    font: inherit;
+    background: #fff;
+    color: #222;
+}
+
+@media(max-width:480px) {
+    .InformationBox :global(.rs-popup-hero) {
+        width: 85px;
+        height: 85px;
+    }
+
+    .popupContainer {
+        padding: 8px;
+    }
+}
+
+/* Compact customer item popup: shared Full/Half cards, no duplicate product art. */
+.popupContainer {
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    overflow: hidden;
+}
+
+.closeContainer {
+    flex: 0 0 auto;
+    height: 34px;
+    min-height: 34px;
+    max-width: 460px;
+}
+
+.InformationBox {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 460px;
+    max-height: calc(100dvh - 58px);
+    padding: 12px;
+    overflow: hidden;
+    border-radius: 16px;
+}
+
+.heading {
+    flex-shrink: 0;
+    padding: 2px 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+.InformationBox :global(.rs-popup-overview) {
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 8px;
+    margin-bottom: 8px;
+}
+
+.InformationBox :global(.rs-popup-hero) {
+    width: 60px;
+    height: 60px;
+}
+
+.InformationBox :global(.rs-popup-overview-copy h3) {
+    font-size: 15px;
+    margin: 0 0 3px;
+}
+
+.InformationBox :global(.rs-popup-overview-copy p) {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 3px 0 0;
+}
+
+.detailContainer {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 8px;
+    padding: 2px 3px;
+}
+
+.card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    padding: 10px;
+    overflow: visible;
+    box-shadow: none;
+    border: 1px solid #d9dfe8;
+    border-radius: 12px;
+}
+
+.card .imgContainer,
+.card .title {
+    display: none;
+}
+
+.card .infomation {
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 4px;
+}
+
+.card .row1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.card .row2 {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.card .quantityContainer {
+    margin: 0;
+}
+
+.InformationBox :global(.rs-popup-note-label) {
+    padding: 3px 0 0;
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.InformationBox :global(.rs-popup-note) {
+    min-height: 42px;
+    height: 42px;
+    padding: 7px 9px;
+    margin-top: 4px;
+    font-size: 12px;
+    resize: vertical;
+}
+
+.buttonContainer {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 10px 0 0;
+    background: inherit;
+}
+
+.fullSelectionBtn {
+    width: 100%;
+    max-width: none;
+    min-height: 42px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0;
+    box-shadow: none;
+}
+
+@media (max-width: 480px) {
+    .popupContainer {
+        padding: 8px;
+    }
+
+    .InformationBox {
+        padding: 10px;
+        max-height: calc(100dvh - 54px);
+    }
+
+    .InformationBox :global(.rs-popup-hero) {
+        width: 56px;
+        height: 56px;
+    }
+}

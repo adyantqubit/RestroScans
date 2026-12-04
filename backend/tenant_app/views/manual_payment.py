@@ -387,6 +387,76 @@ class ManualPaymentVerificationAPI(APIView):
         })
 
     def post(self, request):
+        if request.data.get("action") == "adjust_complaint":
+            from tenant_app.views.workforce import staff_plan_features
+            from tenant_app.services.notification_service import _save_event, _publish_after_commit
+            from tenant_app.models import Setting
+            if not owner(request) or 'order' not in staff_plan_features(request):
+                return reject("Restaurant admin permission required", 403)
+            order_id, item_id = request.data.get('order_id'), request.data.get('item_id')
+            if not str(order_id).isdigit() or not str(item_id).isdigit():
+                return reject("Invalid order or item")
+            mode = request.data.get('mode')
+            if mode not in ('none', 'full', 'partial'):
+                return reject("Invalid adjustment option")
+            with transaction.atomic():
+                order = Order.objects.select_for_update().filter(pk=order_id).first()
+                if not order:
+                    return reject("Order not found", 404)
+                if order.order_status != 'Served' or order.payment_status != 'Pending':
+                    return reject("Only unpaid served orders can be adjusted", 409)
+                claim = OrderPaymentVerification.objects.select_for_update().filter(order=order).first()
+                if claim and claim.state in ('awaiting_verification', 'verified'):
+                    return reject("Resolve the existing payment claim first", 409)
+                line = OrderItem.objects.select_for_update().filter(pk=item_id, order_id=order, item_status='Confirm').first()
+                if not line or not line.customer_complaint:
+                    return reject("Complaint item not found", 404)
+                original = (Decimal(str(line.price)) + line.complaint_adjustment_amount).quantize(Decimal('0.01'))
+                try:
+                    amount = Decimal('0') if mode == 'none' else original if mode == 'full' else Decimal(str(request.data.get('amount')))
+                    if not amount.is_finite() or amount < 0 or amount > original or amount != amount.quantize(Decimal('0.01')):
+                        return reject("Adjustment must be between zero and the original item price, with at most two decimals")
+                except (InvalidOperation, ValueError, TypeError):
+                    return reject("Invalid adjustment amount")
+                net = original - amount
+                subtotal = sum((Decimal(str(row.price)) for row in OrderItem.objects.filter(order_id=order).exclude(item_status='Cancelled').exclude(pk=line.pk)), net)
+                setting = Setting.objects.first()
+                if not setting:
+                    return reject("Restaurant billing settings are missing", 409)
+                # Keep existing discount and loyalty rules; reject incompatible deductions.
+                discount = Decimal(str(order.discount_rupees or 0)) if setting.discount_in == 'Discount in (₹)' else subtotal * Decimal(str(order.discount_percentage or 0)) / 100
+                if subtotal - discount - Decimal(str(order.loyality_point_price or 0)) <= 0:
+                    return reject("This adjustment would leave no payable balance. Reduce other discounts or use a smaller adjustment.", 409)
+                OrderItem.objects.filter(pk=line.pk).update(price=float(net), complaint_adjustment_amount=amount)
+                order.sub_total = float(subtotal)
+                order.save()
+                if claim:
+                    claim.amount_snapshot = Decimal(str(order.final_amount)).quantize(Decimal('0.01'))
+                    claim.save(update_fields=['amount_snapshot', 'updated_at'])
+                summary = f'Complaint adjustment updated on order {order.order_id}, item {line.pk}'
+                event = _save_event(order, 'OrderModified', summary)
+                _publish_after_commit(order, 'OrderModified', summary, event)
+            return Response({'status': 'adjusted', 'amount': str(amount), 'final_amount': order.final_amount})
+        if request.data.get("action") == "acknowledge_complaints":
+            from tenant_app.views.workforce import staff_plan_features
+            from tenant_app.services.notification_service import _publish_after_commit
+            if 'order' not in staff_plan_features(request) or not authorized(request, 'orders'):
+                return reject("Orders permission required", 403)
+            order_id = request.data.get('order_id')
+            item_ids = request.data.get('item_ids')
+            if not str(order_id).isdigit() or not isinstance(item_ids, list) or not item_ids or any(type(i) is not int or i <= 0 for i in item_ids):
+                return reject("Valid order and complaint item IDs required")
+            with transaction.atomic():
+                order = Order.objects.select_for_update().filter(pk=order_id).first()
+                if not order:
+                    return reject("Order not found", 404)
+                lines = OrderItem.objects.filter(order_id=order, pk__in=item_ids).exclude(customer_complaint='').exclude(customer_complaint__isnull=True)
+                if lines.count() != len(set(item_ids)):
+                    return reject("Invalid complaint items")
+                changed = lines.filter(complaint_acknowledged_at__isnull=True).update(complaint_acknowledged_at=timezone.now())
+                if changed:
+                    _publish_after_commit(order, 'OrderModified', f'Complaint acknowledged on order {order.order_id}', None)
+            return Response({'status': 'acknowledged', 'item_ids': item_ids})
         if request.data.get("action") == "acknowledge_items":
             if not authorized(request, "orders"):
                 return reject("Orders permission required", 403)
@@ -492,6 +562,8 @@ class ManualPaymentVerificationAPI(APIView):
                     has_open = Order.objects.filter(dining_table_id=order.dining_table_id).exclude(pk=order.pk).exclude(order_status__in=["Completed", "Cancelled", "Delivered"]).exclude(payment_status__in=["Completed", "Paid"]).exists()
                     if not has_open:
                         DiningTable.objects.filter(pk=order.dining_table_id, staff_status="occupied").update(staff_status="available")
+            from tenant_app.services.invoice_share_service import schedule_paid_invoice_notification
+            schedule_paid_invoice_notification(request, order.pk)
             return Response({"status": "updated", "payment_status": "Completed", "verification_state": "verified"})
         if not authorized(request, "billing"):
             return reject("Billing permission required", 403)
@@ -650,6 +722,9 @@ class ManualPaymentVerificationAPI(APIView):
                 )[:500]
 
             payment.save()
+            if action == "confirm_paid":
+                from tenant_app.services.invoice_share_service import schedule_paid_invoice_notification
+                schedule_paid_invoice_notification(request, order.pk)
 
         return Response({
             "status": "updated",

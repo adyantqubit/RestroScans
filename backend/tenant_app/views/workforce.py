@@ -1780,14 +1780,6 @@ def normalized_phone(value):
     return digits[-10:] if len(digits) >= 10 else ''
 
 
-def staff_login_key(value):
-    """Last 10 phone digits, or the full address when staff sign in with email."""
-    text = str(value or '').strip().lower()
-    if '@' in text:
-        return text
-    return normalized_phone(text)
-
-
 def logged_employee(request):
     """Resolve a tenant-scoped, active waiter JWT to one active StaffEmployee."""
     identity = staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name)
@@ -1796,11 +1788,11 @@ def logged_employee(request):
     waiter = Waiter.objects.filter(pk=identity.user_id, is_active=True).first()
     if not waiter:
         return None
-    key = staff_login_key(waiter.contact_number)
-    if not key:
+    phone = normalized_phone(waiter.contact_number)
+    if not phone:
         return None
     matches = [employee for employee in StaffEmployee.objects.filter(is_active=True)
-               if staff_login_key(employee.phone) == key]
+               if normalized_phone(employee.phone) == phone]
     return matches[0] if len(matches) == 1 else None
 
 def approver(request):
@@ -1821,7 +1813,7 @@ def money(value):
 
     return Decimal(str(value)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
-STAFF_PERMISSION_FEATURES = {'orders': 'order', 'tables': 'order', 'order_history': 'order', 'kitchen': 'order', 'items': 'order', 'billing': 'order', 'reservations': 'reservation', 'customers': 'order', 'reports': 'report', 'payments': 'payment', 'loyalty': 'loyalty', 'expenses': 'expense'}
+STAFF_PERMISSION_FEATURES = {'orders': 'order', 'tables': 'order', 'order_history': 'order', 'kitchen': 'order', 'items': 'order', 'billing': 'order', 'reservations': 'reservation', 'customers': 'order', 'reports': 'report', 'payments': 'payment', 'loyalty': 'loyalty', 'expenses': 'expense', 'dashboard_revenue': 'staff', 'waiter_tracking': 'staff'}
 STAFF_PERMISSION_KEYS = tuple(STAFF_PERMISSION_FEATURES)
 
 def staff_plan_features(request):
@@ -1840,7 +1832,7 @@ def validated_permissions(value):
 
 def employee_data(e):
 
-    return {'id': e.id, 'name': e.name, 'phone': e.phone, 'gender': e.gender, 'role': e.role, 'monthly_salary': str(e.monthly_salary), 'employment_type': e.employment_type, 'joining_date': str(e.joining_date), 'is_active': e.is_active, 'can_approve': e.can_approve, 'access_permissions': e.access_permissions, 'staff_login_enabled': any(staff_login_key(w.contact_number) == staff_login_key(e.phone) for w in Waiter.objects.filter(is_active=True)) if staff_login_key(e.phone) else False}
+    return {'id': e.id, 'id_proof_type': e.id_proof_type, 'id_last_four': e.id_last_four, 'has_photo': bool(e.photo_file), 'has_id_document': bool(e.id_document_file), 'name': e.name, 'phone': e.phone, 'gender': e.gender, 'role': e.role, 'monthly_salary': str(e.monthly_salary), 'employment_type': e.employment_type, 'joining_date': str(e.joining_date), 'is_active': e.is_active, 'can_approve': e.can_approve, 'access_permissions': e.access_permissions, 'staff_login_enabled': any(normalized_phone(w.contact_number) == normalized_phone(e.phone) for w in Waiter.objects.filter(is_active=True)) if normalized_phone(e.phone) else False}
 
 WEEKDAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
 
@@ -1930,8 +1922,8 @@ def sync_staff_login(employee, data, previous_phone=None):
             raise ValueError('Mobile number required for Staff Login')
         if password and len(password) < 8:
             raise ValueError('Login password must contain at least 8 characters')
-        old = next((w for w in Waiter.objects.all() if staff_login_key(w.contact_number) == staff_login_key(previous_phone)), None) if previous_phone else None
-        existing = next((w for w in Waiter.objects.all() if staff_login_key(w.contact_number) == staff_login_key(phone)), None)
+        old = next((w for w in Waiter.objects.all() if normalized_phone(w.contact_number) == normalized_phone(previous_phone)), None) if previous_phone else None
+        existing = next((w for w in Waiter.objects.all() if normalized_phone(w.contact_number) == normalized_phone(phone)), None)
         if old and old.contact_number != phone and existing and existing.pk != old.pk:
             raise ValueError('New mobile number is already used by another login account')
         if old and old.contact_number != phone and not existing:
@@ -1948,7 +1940,7 @@ def sync_staff_login(employee, data, previous_phone=None):
         existing.is_active = employee.is_active
         existing.save()
     elif enabled is False:
-        existing = next((w for w in Waiter.objects.all() if staff_login_key(w.contact_number) == staff_login_key(previous_phone or phone)), None)
+        existing = next((w for w in Waiter.objects.all() if normalized_phone(w.contact_number) == normalized_phone(previous_phone or phone)), None)
         if existing:
             existing.is_active = False
             existing.save(update_fields=['is_active'])
@@ -1985,8 +1977,9 @@ class WorkforceEmployees(APIView):
             employment_type = request.data.get('employment_type', 'Permanent')
             if employment_type not in ('Permanent', 'Temporary'): return fail('Invalid employment type')
 
+            id_type, last_four = employee_id_metadata(request.data)
             with transaction.atomic():
-                e = StaffEmployee.objects.create(name=name, phone=str(request.data.get('phone', '')).strip(), gender=gender, role=str(request.data.get('role', '')).strip(), monthly_salary=salary, employment_type=employment_type, joining_date=parse_date(request.data.get('joining_date') or str(date.today())), can_approve=request.data.get('can_approve') is True, access_permissions=validated_permissions(request.data.get('access_permissions', [])))
+                e = StaffEmployee.objects.create(id_proof_type=id_type, id_last_four=last_four, name=name, phone=str(request.data.get('phone', '')).strip(), gender=gender, role=str(request.data.get('role', '')).strip(), monthly_salary=salary, employment_type=employment_type, joining_date=parse_date(request.data.get('joining_date') or str(date.today())), can_approve=request.data.get('can_approve') is True, access_permissions=validated_permissions(request.data.get('access_permissions', [])))
                 sync_staff_login(e, request.data)
             return Response(employee_data(e), status=201)
 
@@ -2032,6 +2025,8 @@ class WorkforceEmployeeDetail(APIView):
             if 'can_approve' in request.data: e.can_approve = request.data['can_approve'] is True
 
             if 'access_permissions' in request.data: e.access_permissions = validated_permissions(request.data['access_permissions'])
+            if 'id_proof_type' in request.data or 'id_last_four' in request.data:
+                e.id_proof_type, e.id_last_four = employee_id_metadata(request.data, e)
 
             with transaction.atomic():
                 e.full_clean(); e.save()
@@ -2355,61 +2350,41 @@ class WorkforcePayroll(APIView):
             eligible_paid_leave = paid_leave - present_dates - unpaid_leave - payable_off
             # Approved paid leave is limited independently for each configured category.
             # Older approved leave remains recorded; only configured annual allowance is payable.
-            paid = 0
+            paid_dates = set()
             for kind, field in LEAVE_QUOTAS.items():
                 quota = int(getattr(s, field))
-                if quota <= 0:
-                    continue
-                year_dates = sorted(yearly_leave_days(employee, kind, year))
-                payable_dates = set(year_dates[:quota]) & eligible_paid_leave
-                paid += len(payable_dates)
+                if quota > 0:
+                    year_dates = sorted(yearly_leave_days(employee, kind, year))
+                    paid_dates.update(set(year_dates[:quota]) & eligible_paid_leave)
+            paid = len(paid_dates)
             days_in_period = (period_end - period_start).days + 1
             days_in_month = (end - start).days + 1
             monthly_salary = Decimal(employee.monthly_salary)
             expected = Decimal({'Male': s.male_hours, 'Female': s.female_hours, 'Other': s.other_hours}[employee.gender])
             if expected <= 0:
                 return fail('Expected daily working hours must be greater than zero')
-            if s.week_off_mode == 'fixed':
-                # Count actual configured weekdays in this calendar month, not a fixed 4-off quota.
-                month_off = off_dates(employee, s, start, end)
-                month_workdays = days_in_month - len(month_off)
-                if month_workdays <= 0:
-                    return fail('Fixed weekly off settings leave no working days in this month')
-                period_workdays = sum(1 for offset in range(days_in_period)
-                                      if period_start + timedelta(days=offset) not in month_off)
-                daily = monthly_salary / Decimal(month_workdays)
-                # A weekly off is already included in the working-day divisor; do not pay it again.
-                # Work on a scheduled weekly off is not overtime by default.
-                worked_dates = present_dates - month_off
-                payable_leave = min(paid, len(eligible_paid_leave - month_off))
-                paid_workdays = min(Decimal(period_workdays), Decimal(len(worked_dates)) - Decimal('0.5') * Decimal(len(half_dates & worked_dates)) + Decimal(payable_leave))
-                salary_cap = daily * Decimal(period_workdays)
-                if s.salary_mode == 'hour':
-                    # Attendance is stored as one in/out pair per date in the current backend.
-                    # Subtract hours logged on scheduled weekly offs to avoid accidental extra pay.
-                    regular_hours = Decimal('0')
-                    for a in attendance:
-                        if a.date in month_off: continue
-                        elapsed = datetime.combine(a.date, a.check_out) - datetime.combine(a.date, a.check_in)
-                        if elapsed.total_seconds() > 0:
-                            regular_hours += min(Decimal(str(elapsed.total_seconds())) / Decimal('3600'), expected / Decimal('2')) if a.day_fraction == 'Half' else Decimal(str(elapsed.total_seconds())) / Decimal('3600')
-                    calculated = regular_hours * (daily / expected) + Decimal(payable_leave) * daily
-                else:
-                    calculated = Decimal(paid_workdays) * daily
+            # Both off policies use the actual calendar month as the divisor.
+            daily = monthly_salary / Decimal(days_in_month)
+            salary_cap = daily * Decimal(days_in_period)
+            # Scheduled/recorded paid offs earn a full day even if attendance exists.
+            # Approved unpaid leave takes precedence over an off.
+            payable_off = off - unpaid_leave
+            paid_dates -= payable_off
+            paid = len(paid_dates)
+            worked_dates = present_dates - payable_off - unpaid_leave
+            if s.salary_mode == 'hour':
+                effective_hours = Decimal('0')
+                for a in attendance:
+                    if a.date not in worked_dates:
+                        continue
+                    elapsed_hours = Decimal(str((datetime.combine(a.date, a.check_out) - datetime.combine(a.date, a.check_in)).total_seconds())) / Decimal('3600')
+                    if elapsed_hours > 0:
+                        limit = expected / Decimal('2') if a.day_fraction == 'Half' else expected
+                        effective_hours += min(elapsed_hours, limit)
+                calculated = effective_hours * (daily / expected) + Decimal(paid + len(payable_off)) * daily
             else:
-                # Flexible monthly off: preserve calendar-day salary basis and carry-forward policy.
-                daily = monthly_salary / Decimal(days_in_month)
-                salary_cap = monthly_salary * Decimal(days_in_period) / Decimal(days_in_month)
-                if s.salary_mode == 'hour':
-                    effective_hours = Decimal('0')
-                    for a in attendance:
-                        elapsed_hours = Decimal(str((datetime.combine(a.date, a.check_out) - datetime.combine(a.date, a.check_in)).total_seconds())) / Decimal('3600')
-                        if elapsed_hours > 0:
-                            effective_hours += min(elapsed_hours, expected / Decimal('2')) if a.day_fraction == 'Half' else elapsed_hours
-                    calculated = effective_hours * (daily / expected) + (paid + len(payable_off)) * daily
-                else:
-                    payable_days = min(Decimal(days_in_period), Decimal(len(present_dates)) - Decimal('0.5') * Decimal(len(half_dates)) + Decimal(paid + len(payable_off)))
-                    calculated = Decimal(payable_days) * daily
+                payable_days = Decimal(len(worked_dates)) - Decimal('0.5') * Decimal(len(half_dates & worked_dates)) + Decimal(paid + len(payable_off))
+                calculated = min(Decimal(days_in_period), payable_days) * daily
             # No overtime/unused-off cash-out; cap at the employed period's regular salary.
             calculated = money(min(salary_cap, max(Decimal('0'), calculated)))
             with transaction.atomic():
@@ -2433,7 +2408,7 @@ class WorkforceStaffProfile(APIView):
         today = timezone.localdate()
         a = StaffAttendance.objects.filter(employee=me, date=today).first()
         return Response({'employee': {'id': me.pk, 'name': me.name, 'role': me.role,
-            'can_approve': bool(me.can_approve), 'permissions': staff_permissions(me, request)}, 'today': str(today),
+            'can_approve': bool(me.can_approve), 'permissions': staff_permissions(me, request)}, 'features': sorted(staff_plan_features(request)), 'today': str(today),
             'attendance': {'check_in': a.check_in.strftime('%H:%M') if a and a.check_in else None,
                            'check_out': a.check_out.strftime('%H:%M') if a and a.check_out else None,
                            'check_in_latitude': a.check_in_latitude if a else None,
@@ -2493,6 +2468,61 @@ class WorkforceStaffOperations(APIView):
         # Keep served orders in the staff list just as in the original admin list.
         if section == 'kitchen':
             qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered'])
+        # SHARED_ORDERS_LIST_V1: same queryset, filters, sort and pagination as Admin OrderAPI.
+        if section in ('orders', 'history'):
+            from .orders import _date_range, ORDER_LIST_SORT
+            from ..serializers import AllOrderSerializer
+            from common.listing import list_page
+            import json
+            raw = request.query_params.get('criteria', '{}')
+            try:
+                criteria = json.loads(raw)
+                if not isinstance(criteria, dict): raise ValueError('criteria must be an object')
+            except (ValueError, TypeError):
+                return fail('Invalid order filters', 400)
+            order_pk = request.query_params.get('order_pk') if section == 'orders' else None
+            if order_pk is not None:
+                try:
+                    pk = int(order_pk)
+                except (TypeError, ValueError):
+                    return fail('Valid order_pk is required', 400)
+                selected = list(Order.objects.select_related('customer_id').filter(pk=pk))
+                count = len(selected)
+            else:
+                page, count = list_page(
+                    _date_range(Order.objects.select_related('customer_id'), criteria),
+                    criteria,
+                    search_fields=('table_number', 'order_id', 'order_status', 'payment_status'),
+                    sort_columns=ORDER_LIST_SORT,
+                    filter_fields={'order_status': 'order_status', 'payment_status': 'payment_status'},
+                )
+                selected = list(page)
+            ids = [o.id for o in selected]
+            items = list(OrderItem.objects.filter(order_id_id__in=ids).values(
+                'id', 'order_id_id', 'item', 'quantity', 'serving_size', 'price', 'item_status', 'date'))
+            order_numbers = {o.id: o.order_id for o in selected}
+            for item in items:
+                item['order_id'] = order_numbers.get(item['order_id_id'], '')
+                item['price'] = float(item['price'] or 0)
+                item['date'] = timezone.localtime(item['date']).strftime('%Y-%m-%dT%H:%M:%S')
+            setting = Setting.objects.first()
+            return Response({
+                'results': AllOrderSerializer(selected, many=True).data,
+                'orderListCount': count,
+                'order_items': items,
+                'restaurant': {
+                    'name': getattr(request.tenant, 'name', None) or request.tenant.schema_name,
+                    'address': getattr(request.tenant, 'address', '') or '',
+                },
+                'settings': {
+                    'gstin': getattr(setting, 'gstin', '') or '',
+                    'fssaino': getattr(setting, 'fssaino', '') or '',
+                    'allow_loyality_points': bool(getattr(setting, 'allow_loyality_points', False)),
+                    'per_loyality_point_value': getattr(setting, 'per_loyality_point_value', 0) or 0,
+                    'cgst': getattr(setting, 'cgst', 0) or 0,
+                    'sgst': getattr(setting, 'sgst', 0) or 0,
+                },
+            })
         selected = list(qs[:1000])
         ids = [o.id for o in selected]
         items = list(OrderItem.objects.filter(order_id_id__in=ids).values(
@@ -2665,39 +2695,13 @@ class WorkforceStaffOperations(APIView):
                     return fail('Loyalty points must be a whole number')
                 if 'discount_rupees' in numeric and numeric['discount_rupees'] > Decimal(str(order.sub_total or 0)):
                     return fail('Discount exceeds subtotal')
-                # Preserve the owner's model-level price/tax/loyalty calculations.
-                # Financial edits must never change an already settled/cancelled bill.
-                financial = {'discount_rupees', 'discount_percentage', 'apply_loyality_point'}
-                changed_financial = {key for key in financial if key in numeric and numeric[key] != Decimal(str(getattr(order, key) or 0))}
-                if changed_financial:
-                    if order.payment_status in ('Paid', 'Completed') or order.order_status == 'Cancelled':
-                        return fail('Financial details cannot be edited after payment or cancellation', 409)
-                    if changes.get('order_status') == 'Cancelled':
-                        return fail('Cannot change discounts or loyalty while cancelling an order', 409)
-                    from tenant_app.models import Setting
-                    setting = Setting.objects.first()
-                    if not setting:
-                        return fail('Restaurant billing settings are missing', 409)
-                    if 'apply_loyality_point' in changed_financial:
-                        if not setting.allow_loyality_points or 'loyalty' not in permissions:
-                            return fail('Loyalty points permission or subscription is required', 403)
-                        available = int(order.customer_id.loyality_points or 0)
-                        if numeric['apply_loyality_point'] > available:
-                            return fail('Insufficient customer loyalty points', 400)
-                    if {'discount_rupees', 'discount_percentage'} & changed_financial:
-                        if 'discount' not in staff_plan_features(request):
-                            return fail('Discount is unavailable on this subscription', 403)
-                    discount = numeric.get('discount_rupees', Decimal(str(order.discount_rupees or 0)))
-                    points = numeric.get('apply_loyality_point', Decimal(str(order.apply_loyality_point or 0)))
-                    rate = Decimal(str(setting.per_loyality_point_value or 0)) if setting.allow_loyality_points else Decimal('0')
-                    if discount + points * rate > Decimal(str(order.sub_total or 0)):
-                        return fail('Discount and loyalty redemption exceed the subtotal', 400)
-                for field in allowed - financial:
+                if 'discount_rupees' in numeric or 'discount_percentage' in numeric or 'apply_loyality_point' in numeric:
+                    # Monetary edits need the original owner's recalculation/loyalty rules.
+                    # Reject rather than silently save incorrect totals or loyalty balances.
+                    return fail('Discount and loyalty changes require owner billing rules; staff may edit order status, table and payment details.', 403)
+                for field in allowed - {'discount_rupees', 'discount_percentage', 'apply_loyality_point'}:
                     if field in changes:
                         setattr(order, field, str(changes[field]))
-                for field in financial:
-                    if field in numeric:
-                        setattr(order, field, int(numeric[field]) if field == 'apply_loyality_point' else float(numeric[field]))
                 try:
                     order.full_clean()
                     order.save()
@@ -2740,3 +2744,77 @@ class WorkforceStaffOperations(APIView):
             else:
                 return fail('Unsupported action for this section')
         return Response({'status': 'updated', 'order_id': order.pk})
+
+
+# Private tenant-scoped employee documents: never served by MEDIA_URL.
+from pathlib import Path as _EmployeePath
+from uuid import uuid4 as _employee_uuid
+from django.conf import settings as _employee_settings
+from django.http import FileResponse as _EmployeeFileResponse
+
+_EMPLOYEE_TYPES = ('', 'Aadhaar', 'PAN', 'Voter ID', 'Driving Licence', 'Other')
+
+def employee_id_metadata(data, existing=None):
+    kind = str(data.get('id_proof_type', existing.id_proof_type if existing else '')).strip()
+    last = str(data.get('id_last_four', existing.id_last_four if existing else '')).strip()
+    if kind not in _EMPLOYEE_TYPES: raise ValueError('Invalid ID proof type')
+    if last and (len(last) != 4 or not last.isascii() or not last.isdigit()):
+        raise ValueError('Enter only the last four digits of the ID number')
+    return kind, last
+
+def _employee_private_dir(request, pk):
+    schema = request.tenant.schema_name
+    return _EmployeePath(_employee_settings.BASE_DIR) / 'private_employee_documents' / schema / str(pk)
+
+class WorkforceEmployeeDocuments(APIView):
+    def post(self, request, pk):
+        if not owner(request): return fail('Owner access required', 403)
+        e = StaffEmployee.objects.filter(pk=pk).first()
+        if not e: return fail('Employee not found', 404)
+        limits = {'photo': (2 * 1024 * 1024, {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'}),
+                  'id_document': (5 * 1024 * 1024, {'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf'})}
+        uploads = []
+        for key, (maximum, types) in limits.items():
+            upload = request.FILES.get(key)
+            if upload:
+                if upload.size > maximum or upload.size == 0: return fail(f'{key}: invalid file size')
+                header = upload.read(16); upload.seek(0)
+                if header.startswith(b'\xff\xd8\xff'): ext = '.jpg'
+                elif header.startswith(b'\x89PNG\r\n\x1a\n'): ext = '.png'
+                elif header.startswith(b'RIFF') and header[8:12] == b'WEBP': ext = '.webp'
+                elif header.startswith(b'%PDF-'): ext = '.pdf'
+                else: return fail(f'{key}: unsupported file format')
+                if ext not in types.values(): return fail(f'{key}: unsupported file format')
+                uploads.append((key, upload, ext))
+        directory = _employee_private_dir(request, pk)
+        directory.mkdir(parents=True, exist_ok=True)
+        changed = []
+        for key, upload, ext in uploads:
+            name = f'{key}_{_employee_uuid().hex}{ext}'
+            destination = directory / name
+            with destination.open('wb') as target:
+                for chunk in upload.chunks(): target.write(chunk)
+            field = 'photo_file' if key == 'photo' else 'id_document_file'
+            old = getattr(e, field, '')
+            setattr(e, field, name)
+            changed.append(field)
+            if old and old != name:
+                (_employee_private_dir(request, pk) / old).unlink(missing_ok=True)
+        if changed: e.save(update_fields=changed)
+        return Response(employee_data(e))
+
+class WorkforceEmployeeDocumentView(APIView):
+    def get(self, request, pk, kind):
+        if not owner(request): return fail('Owner access required', 403)
+        e = StaffEmployee.objects.filter(pk=pk).first()
+        if not e: return fail('Employee not found', 404)
+        if kind not in ('photo', 'id_document'): return fail('Invalid document', 404)
+        name = e.photo_file if kind == 'photo' else e.id_document_file
+        if not name or _EmployeePath(name).name != name: return fail('Document not found', 404)
+        path = _employee_private_dir(request, pk) / name
+        if not path.is_file(): return fail('Document not found', 404)
+        import mimetypes
+        response = _EmployeeFileResponse(path.open('rb'), content_type=mimetypes.guess_type(name)[0] or 'application/octet-stream')
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response

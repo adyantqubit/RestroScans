@@ -13,8 +13,8 @@ const STATUS_FILTERS = [
 ];
 
 const WHEN_FILTERS = [
-  { value: "today", label: "Today" },
-  { value: "upcoming", label: "Upcoming" },
+  { value: "upcoming", label: "Today" },
+  { value: "past", label: "Past" },
   { value: "all", label: "All dates" },
 ];
 
@@ -42,10 +42,10 @@ export default function ReservationList() {
   const [currentPage, setCurrentPage] = useState(1);
   const [listPerPage, setListPerPage] = useState(Number(localStorage.getItem("listPerPage")) || 10);
   const [searchText, setSearchText] = useState("");
-  const [columnToSort, setColumnToSort] = useState("time");
+  const [columnToSort, setColumnToSort] = useState("date");
   const [columnSortingOrder, setColumnSortingOrder] = useState("ascending");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [whenFilter, setWhenFilter] = useState("today");
+  const [whenFilter, setWhenFilter] = useState("upcoming");
   const [formOpen, setFormOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
 
@@ -55,6 +55,16 @@ export default function ReservationList() {
 
   useEffect(() => {
     loadPage();
+  }, [columnToSort, columnSortingOrder, currentPage, searchText, listPerPage, statusFilter, whenFilter]);
+
+  useEffect(() => {
+    let pending = null;
+    const refresh = () => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => { loadPage(); }, 250);
+    };
+    window.addEventListener('restro-reservation-updated', refresh);
+    return () => { window.clearTimeout(pending); window.removeEventListener('restro-reservation-updated', refresh); };
   }, [columnToSort, columnSortingOrder, currentPage, searchText, listPerPage, statusFilter, whenFilter]);
 
   async function loadPage() {
@@ -149,8 +159,8 @@ export default function ReservationList() {
       onSecondaryFilter={(value) => {
         setCurrentPage(1);
         setWhenFilter(value);
-        setColumnToSort(value === "today" ? "time" : "date");
-        setColumnSortingOrder("ascending");
+        setColumnToSort("date");
+        setColumnSortingOrder(value === "past" ? "descending" : "ascending");
       }}
       total={total}
       currentPage={currentPage}
@@ -162,11 +172,12 @@ export default function ReservationList() {
       <table className={style.table}>
         <thead>
           <tr>
-            <th onClick={() => sortBy(whenFilter === "today" ? "time" : "date")}>When</th>
+            <th onClick={() => sortBy("date")}>When</th>
             <th onClick={() => sortBy("name")}>Guest</th>
             <th onClick={() => sortBy("contact_number")}>Phone</th>
             <th onClick={() => sortBy("number_of_person")}>Party</th>
             <th onClick={() => sortBy("table_number")}>Table</th>
+            <th>Occasion</th>
             <th>Note</th>
             <th onClick={() => sortBy("reservation_status")}>Status</th>
             <th />
@@ -175,8 +186,8 @@ export default function ReservationList() {
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td className={style.empty} colSpan="8">
-                {whenFilter === "today" ? "No bookings for today." : "No bookings match this view."}
+              <td className={style.empty} colSpan="9">
+                {whenFilter === "upcoming" ? "No bookings for today or upcoming dates." : whenFilter === "past" ? "No past bookings." : "No bookings match this view."}
               </td>
             </tr>
           ) : rows.map((row) => (
@@ -191,6 +202,7 @@ export default function ReservationList() {
               <td>{row.contact_number || "—"}</td>
               <td>{row.number_of_person ? `${row.number_of_person}` : "—"}</td>
               <td>{row.table_number || "—"}</td>
+              <td>{row.occasion || "—"}</td>
               <td className={style.note} title={row.special_instructions || ""}>{row.special_instructions || "—"}</td>
               <td>
                 <span className={row.reservation_status === "Confirm" ? style.pill : style.pillWait}>

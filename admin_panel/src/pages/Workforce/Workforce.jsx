@@ -11,6 +11,8 @@ const currentMonth = today.slice(0, 7);
 const PAGE_SIZE = 5;
 
 const STAFF_PERMISSIONS = [
+    ['dashboard_revenue', 'Dashboard — Revenue & Business Overview'],
+    ['waiter_tracking', 'Dashboard — Waiter Tracking'],
     ['orders', 'Orders'],
     ['order_history', 'Order History'],
     ['tables', 'Tables'],
@@ -22,7 +24,7 @@ const STAFF_PERMISSIONS = [
     ['reports', 'Reports'],
     ['payments', 'Payments'],
     ['loyalty', 'Loyalty'],
-    ['expenses', 'Expenses']
+    ['expenses', 'Expenses & Cash Handover']
 ];
 
 const blankEmployee = {
@@ -37,7 +39,11 @@ const blankEmployee = {
     can_approve: false,
     access_permissions: [],
     enable_staff_login: false,
-    login_password: ''
+    login_password: '',
+    id_proof_type: '',
+    id_last_four: '',
+    photo: null,
+    id_document: null
 };
 
 function Pagination({ total, page, onChange }) {
@@ -136,6 +142,7 @@ export default function Workforce() {
     const [isOwner, setIsOwner] = useState(false);
     const [canApprove, setCanApprove] = useState(false);
     const [employees, setEmployees] = useState([]);
+    const [viewIdentity, setViewIdentity] = useState(null);
     const [attendance, setAttendance] = useState([]);
     const [offBalances, setOffBalances] = useState({});
     const [attendanceMonth, setAttendanceMonth] = useState(currentMonth);
@@ -332,7 +339,11 @@ export default function Workforce() {
             can_approve: Boolean(record.can_approve),
             access_permissions: record.access_permissions || [],
             enable_staff_login: Boolean(record.staff_login_enabled),
-            login_password: ''
+            login_password: '',
+            id_proof_type: record.id_proof_type || '',
+            id_last_four: record.id_last_four || '',
+            photo: null,
+            id_document: null
         });
         setError('');
         setSuccess('');
@@ -353,19 +364,32 @@ export default function Workforce() {
             can_approve: employee.can_approve,
             access_permissions: employee.access_permissions || [],
             enable_staff_login: employee.enable_staff_login,
-            login_password: employee.login_password
+            login_password: employee.login_password,
+            id_proof_type: employee.id_proof_type,
+            id_last_four: employee.id_last_four
         };
 
-        run(
-            () => editingId
-                ? httpClient.patch(api + `employees/${editingId}/`, payload)
-                : httpClient.post(api + 'employees/', {
-                    ...payload,
-                    joining_date: employee.joining_date
-                }),
-            editingId ? 'Employee updated successfully' : 'Employee added successfully',
-            resetEmployee
-        );
+        run(async () => {
+            const response = editingId
+                ? await httpClient.patch(api + `employees/${editingId}/`, payload)
+                : await httpClient.post(api + 'employees/', { ...payload, joining_date: employee.joining_date });
+            const id = editingId || response.data.id;
+            if (employee.photo || employee.id_document) {
+                const files = new FormData();
+                if (employee.photo) files.append('photo', employee.photo);
+                if (employee.id_document) files.append('id_document', employee.id_document);
+                await httpClient.post(api + `employees/${id}/documents/`, files);
+            }
+        }, editingId ? 'Employee updated successfully' : 'Employee added successfully', resetEmployee);
+    };
+
+    const openEmployeeDocument = async (id, kind) => {
+        try {
+            const response = await httpClient.get(api + `employees/${id}/documents/${kind}/`, { responseType: 'blob' });
+            const url = URL.createObjectURL(response.data);
+            window.open(url, '_blank', 'noopener,noreferrer');
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (err) { setError(message(err)); }
     };
 
     const filteredEmployees = employees.filter(e =>
@@ -500,6 +524,31 @@ export default function Workforce() {
                                 <WorkforceDateInput required disabled={Boolean(editingId)} value={employee.joining_date} onChange={value => pick('joining_date', value)} />
                             </label>
 
+                            <label>
+                                ID Proof Type
+                                <select value={employee.id_proof_type} onChange={e => pick('id_proof_type', e.target.value)}>
+                                    <option value="">Select ID proof</option>
+                                    <option value="Aadhaar">Aadhaar</option>
+                                    <option value="PAN">PAN</option>
+                                    <option value="Voter ID">Voter ID</option>
+                                    <option value="Driving Licence">Driving Licence</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </label>
+                            <label>
+                                ID Number (last 4 digits only)
+                                <input value={employee.id_last_four} maxLength={4} inputMode="numeric" pattern="[0-9]{0,4}" onChange={e => pick('id_last_four', e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                            </label>
+                            <label>
+                                Employee Photo
+                                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => pick('photo', e.target.files[0] || null)} />
+                                <small>JPG, PNG or WebP · Max 2 MB</small>
+                            </label>
+                            <label>
+                                {employee.id_proof_type ? `${employee.id_proof_type} Document` : 'ID Proof Document'}
+                                <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={e => pick('id_document', e.target.files[0] || null)} />
+                                <small>JPG, PNG or PDF · Max 5 MB</small>
+                            </label>
                             <fieldset className="workforceRadioFieldset workforceEmployeeType" aria-label="Employee type">
                                 <div className="workforceRadioOptions">
                                     <label><input type="radio" name="employmentType" value="Permanent" checked={employee.employment_type === 'Permanent'} onChange={() => pick('employment_type', 'Permanent')} /> Permanent Employee</label>
@@ -683,7 +732,7 @@ export default function Workforce() {
                                 {pageRows(filteredEmployees, 'Employees').map(e => (
                                     <tr key={e.id}>
                                         <td>{e.name}</td>
-                                        <td>{e.role}</td>
+                                        <td>{e.role}<div><small>Joined: {displayDate(e.joining_date)}</small></div><div><small>{e.id_proof_type || 'No ID'} {e.id_last_four ? `•••• ${e.id_last_four}` : ''}</small></div></td>
                                         <td>{e.gender}</td>
                                         <td>₹{e.monthly_salary} <small>({e.employment_type || 'Permanent'})</small></td>
                                         <td>
@@ -705,6 +754,8 @@ export default function Workforce() {
                                                 >
                                                     Edit
                                                 </button>
+                                                {(e.has_id_document || e.has_photo) && <button type="button" onClick={() => setViewIdentity(viewIdentity?.id === e.id ? null : e)}>View ID</button>}
+                                                {viewIdentity?.id === e.id && <div><strong>Employee Identity</strong><div>{e.has_photo && <button type="button" onClick={() => openEmployeeDocument(e.id, 'photo')}>View Photo</button>}{e.has_id_document && <button type="button" onClick={() => openEmployeeDocument(e.id, 'id_document')}>View ID Proof</button>}<button type="button" onClick={() => setViewIdentity(null)}>Close</button></div></div>}
                                             </div>
                                         </td>
                                     </tr>
@@ -1135,24 +1186,27 @@ export default function Workforce() {
                         const employeeId = salaryFormEmployee || selectedEmployee;
                         const selectedRow = combinedSalaryRegister.find(r => String(r.employee_id) === String(employeeId) && `${r.year}-${String(r.month).padStart(2, '0')}` === salaryFilterMonth);
                         const selectedRecord = selectedRow?.payroll;
-                        const gross = Number(selectedRecord?.gross_salary ?? selectedRecord?.calculated_salary ?? 0);
-                        const advancesPaid = Number(selectedRow?.advance || 0);
-                        const monthlyPaid = Number(selectedRow?.salaryPaid || 0);
-                        const due = selectedRecord ? Math.max(0, Number(selectedRecord.remaining_amount ?? (gross - advancesPaid - monthlyPaid))) : 0;
-                        const getStatus = r => !r.payroll ? (r.advance ? 'Advance Only' : 'Not Calculated') : Number(r.remaining) <= 0 ? 'Paid' : r.salaryPaid > 0 ? 'Partially Paid' : 'Pending';
+                        const due = selectedRecord ? Math.max(0, Number(selectedRecord.remaining_amount ?? (Number(selectedRecord.calculated_salary || 0) - Number(selectedRow?.salaryPaid || 0)))) : 0;
+                        const needsCalculation = r => !r.payroll || Math.abs(Number(r.payroll.advance_deduction || 0) - r.advance) > 0.005;
+                        const getStatus = r => needsCalculation(r) ? (r.payroll ? 'Recalculate' : r.advance ? 'Advance Only' : 'Not Calculated') : r.advance + r.salaryPaid > r.gross + 0.005 ? 'Excess Advance' : r.gross === 0 ? 'No Salary Due' : r.remaining <= 0 ? 'Paid' : r.advance + r.salaryPaid > 0 ? 'Partially Paid' : 'Pending';
                         const rows = employees.map(e => {
                             const found = combinedSalaryRegister.find(r => String(r.employee_id) === String(e.id) && `${r.year}-${String(r.month).padStart(2, '0')}` === salaryFilterMonth);
                             return found || { key: `empty-${e.id}`, employee_id: e.id, employee: e.name, payroll: null, gross: 0, advance: 0, salaryPaid: 0, remaining: 0, transactions: [], month: Number(salaryFilterMonth.slice(5)), year: Number(salaryFilterMonth.slice(0, 4)) };
                         });
                         const visible = rows.filter(r => (!salaryEmployee || String(r.employee_id) === salaryEmployee) && (!salarySearch || r.employee.toLowerCase().includes(salarySearch.trim().toLowerCase())) && (!salaryStatus || getStatus(r) === salaryStatus));
-                        const totals = rows.reduce((a, r) => ({ gross: a.gross + r.gross, advance: a.advance + r.advance, paid: a.paid + r.salaryPaid, remaining: a.remaining + (r.payroll ? Math.max(0, r.remaining) : 0) }), { gross: 0, advance: 0, paid: 0, remaining: 0 });
+                        const salaryPage = Math.min(pages.Salary, Math.max(1, Math.ceil(visible.length / PAGE_SIZE)));
+                        const totals = rows.reduce((a, r) => ({ gross: a.gross + r.gross, advance: a.advance + r.advance, paid: a.paid + r.salaryPaid, remaining: a.remaining + (!needsCalculation(r) ? Math.max(0, r.remaining) : 0) }), { gross: 0, advance: 0, paid: 0, remaining: 0 });
                         const openForm = (r, kind = 'salary') => {
                             setSalaryFormEmployee(String(r.employee_id));
                             setSalaryAction(kind);
                             setPaymentAmount(r.payroll ? String(Math.max(0, r.remaining).toFixed(2)) : '');
                             setAdvanceAmount('');
+                            setPaymentRemark('');
+                            setAdvanceRemark('');
+                            setPaymentMode('Cash');
+                            setExpandedSalaryRow('');
                             setPaymentDate(today);
-                            setAdvanceDate(today);
+                            setAdvanceDate(salaryFilterMonth === today.slice(0, 7) ? today : `${salaryFilterMonth}-01`);
                             setSalaryFormOpen(true);
                             setError('');
                         };
@@ -1161,7 +1215,8 @@ export default function Workforce() {
                             setSalaryCalculating(true);
                             setError('');
                             try {
-                                await httpClient.post(api + 'payroll/', { employee_id: employeeId, year: Number(salaryFilterMonth.slice(0, 4)), month: Number(salaryFilterMonth.slice(5, 7)) });
+                                const result = await httpClient.post(api + 'payroll/', { employee_id: employeeId, year: Number(salaryFilterMonth.slice(0, 4)), month: Number(salaryFilterMonth.slice(5, 7)) });
+                                setPaymentAmount(String(Number(result.data.calculated_salary || 0).toFixed(2)));
                                 setSuccess('Salary calculated successfully');
                                 await load();
                             } catch (err) { setError(message(err)); }
@@ -1170,29 +1225,22 @@ export default function Workforce() {
                         return <>
                             <div className="workforceSalaryTop">
                                 <div><h2>Salary Management</h2><p>All employees, payments and salary details in one place.</p></div>
-                                <button type="button" onClick={() => openForm(rows.find(r => String(r.employee_id) === String(selectedEmployee)) || rows[0] || { employee_id: '', payroll: null })} disabled={!employees.length || busy}>+ Manage Salary</button>
+
                             </div>
                             <div className="workforceSalaryStats">
-                                <div><span>Gross Salary</span><strong>{money(totals.gross)}</strong></div>
-                                <div><span>Advance Paid</span><strong>{money(totals.advance)}</strong></div>
-                                <div><span>Monthly Salary Paid</span><strong>{money(totals.paid)}</strong></div>
-                                <div><span>Remaining Payable</span><strong>{money(totals.remaining)}</strong></div>
+                                <div><span>Earned Salary</span><strong>{money(totals.gross)}</strong></div>
+                                <div><span>Total Paid (including advance)</span><strong>{money(totals.advance + totals.paid)}</strong></div>
+                                <div><span>Recorded Balance</span><strong>{money(totals.remaining)}</strong></div>
                             </div>
-                            {salaryFormOpen && <div className="workforceSalaryForm">
-                                <div className="workforceSalaryTop"><div><h3>Manage Employee Salary</h3><p>Select an employee and choose what to record.</p></div><button type="button" className="workforceSalarySecondary" onClick={() => setSalaryFormOpen(false)}>Close ×</button></div>
-                                <div className="workforceSalaryFilters">
-                                    <label>Employee *<select value={employeeId} onChange={e => { setSalaryFormEmployee(e.target.value); setPaymentAmount(''); }}><option value="">Select Employee</option>{employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-                                    <label>Salary Month<input type="month" value={salaryFilterMonth} onChange={e => setSalaryFilterMonth(e.target.value)} /></label>
-                                </div>
-                                <div className="workforceSalaryBreakdown">
-                                    <div><span>Gross Salary</span><strong>{selectedRecord ? money(gross) : 'Not calculated'}</strong></div>
-                                    <div><span>Advance Paid</span><strong>{money(advancesPaid)}</strong></div>
-                                    <div><span>Monthly Paid</span><strong>{money(monthlyPaid)}</strong></div>
-                                    <div><span>Remaining</span><strong>{selectedRecord ? money(due) : '—'}</strong></div>
-                                </div>
-                                {!selectedRecord && <div className="workforceSalaryNotice">Salary has not been generated for this employee and month. Generate it to get an accurate attendance-based amount. <button type="button" disabled={!employeeId || salaryCalculating || busy} onClick={calculate}>{salaryCalculating ? 'Calculating...' : 'Generate Salary'}</button></div>}
-                                {selectedRecord && <p className="workforceSalaryHint">Attendance: {selectedRecord.present_days || 0} days · Hours: {selectedRecord.worked_hours || 0} · Paid leave: {selectedRecord.paid_leave_days || 0} · Half days: {selectedRecord.half_days || 0}</p>}
-                                <div className="workforceSalarySwitch"><button type="button" className={salaryAction === 'salary' ? 'selected' : ''} onClick={() => { setSalaryAction('salary'); setPaymentAmount(selectedRecord ? due.toFixed(2) : ''); }}>Pay Monthly Salary</button><button type="button" className={salaryAction === 'advance' ? 'selected' : ''} onClick={() => setSalaryAction('advance')}>Give Advance</button></div>
+                            <div className="workforceSalaryFilters">
+                                <label>Search Employee<input placeholder="Search by employee name" value={salarySearch} onChange={e => { setSalarySearch(e.target.value); resetPage('Salary'); }} /></label>
+                                <label>Salary Month<input type="month" value={salaryFilterMonth} onChange={e => { setSalaryFilterMonth(e.target.value); setSalaryFormOpen(false); resetPage('Salary'); }} /></label>
+                                <label>Status<select value={salaryStatus} onChange={e => { setSalaryStatus(e.target.value); resetPage('Salary'); }}><option value="">All Statuses</option><option>Not Calculated</option><option>Advance Only</option><option>Pending</option><option>Partially Paid</option><option>Paid</option><option>Recalculate</option><option>Excess Advance</option><option>No Salary Due</option></select></label>
+                            </div>
+                            {salaryFormOpen && <div className="workforceSalaryOverlay"><div className="workforceSalaryForm" role="dialog" aria-modal="true" aria-label="Salary payment">
+                                <div className="workforceSalaryTop"><div><h3>{salaryAction === 'salary' ? 'Pay Salary' : 'Give Advance'} — {rows.find(r => String(r.employee_id) === String(employeeId))?.employee}</h3><p>Salary month: {salaryFilterMonth}</p></div><button type="button" className="workforceSalarySecondary" onClick={() => setSalaryFormOpen(false)}>Close ×</button></div>
+                                {salaryAction === 'salary' && <p className="workforceSalaryHint">Remaining payable: {selectedRecord ? money(due) : 'Not calculated'}</p>}
+                                {salaryAction === 'salary' && (!selectedRow || needsCalculation(selectedRow)) && <div className="workforceSalaryNotice">Calculate salary before payment. <button type="button" disabled={!employeeId || salaryCalculating || busy} onClick={calculate}>{salaryCalculating ? 'Calculating...' : 'Calculate Salary'}</button></div>}
                                 {salaryAction === 'salary' ? <div className="workforceSalaryFilters">
                                     <label>Payment Amount (₹) *<input type="number" min="0.01" step="0.01" max={due} value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label>
                                     <label>Payment Date<WorkforceDateInput value={paymentDate} onChange={setPaymentDate} /></label>
@@ -1203,21 +1251,17 @@ export default function Workforce() {
                                     <label>Advance Date<WorkforceDateInput value={advanceDate} onChange={setAdvanceDate} /></label>
                                     <label>Remark (Optional)<input value={advanceRemark} onChange={e => setAdvanceRemark(e.target.value)} /></label>
                                 </div>}
-                                <div className="workforceActions"><button type="button" disabled={busy || !employeeId || (salaryAction === 'salary' ? (!selectedRecord || due <= 0 || !(Number(paymentAmount) > 0) || Number(paymentAmount) > due) : !(Number(advanceAmount) > 0))} onClick={() => salaryAction === 'salary' ? run(() => httpClient.post(api + 'payroll/', { action: 'pay_salary', payroll_id: selectedRecord.id, amount: paymentAmount, payment_date: paymentDate, payment_mode: paymentMode, remark: paymentRemark }), 'Salary payment recorded', () => { setSalaryFormOpen(false); setPaymentAmount(''); setPaymentRemark(''); }) : run(() => httpClient.post(api + 'payroll/', { action: 'advance', employee_id: employeeId, amount: advanceAmount, date: advanceDate, remark: advanceRemark }), 'Salary advance saved', () => { setSalaryFormOpen(false); setAdvanceAmount(''); setAdvanceRemark(''); })}>{busy ? 'Saving...' : salaryAction === 'salary' ? 'Confirm Salary Payment' : 'Save Advance'}</button><button type="button" className="workforceSalarySecondary" onClick={() => setSalaryFormOpen(false)}>Cancel</button></div>
-                            </div>}
-                            <div className="workforceSalaryFilters">
-                                <label>Search Employee<input placeholder="Search by employee name" value={salarySearch} onChange={e => { setSalarySearch(e.target.value); resetPage('Salary'); }} /></label>
-                                <label>Salary Month<input type="month" value={salaryFilterMonth} onChange={e => { setSalaryFilterMonth(e.target.value); setSalaryFormOpen(false); resetPage('Salary'); }} /></label>
-                                <label>Status<select value={salaryStatus} onChange={e => { setSalaryStatus(e.target.value); resetPage('Salary'); }}><option value="">All Statuses</option><option>Not Calculated</option><option>Advance Only</option><option>Pending</option><option>Partially Paid</option><option>Paid</option></select></label>
-                            </div>
+                                <div className="workforceActions"><button type="button" disabled={busy || !employeeId || (salaryAction === 'salary' ? (!selectedRecord || !selectedRow || needsCalculation(selectedRow) || salaryCalculating || due <= 0 || !(Number(paymentAmount) > 0) || Number(paymentAmount) > due) : (Number(selectedRow?.salaryPaid || 0) > 0 || !(Number(advanceAmount) > 0) || advanceDate.slice(0, 7) !== salaryFilterMonth))} onClick={() => salaryAction === 'salary' ? run(() => httpClient.post(api + 'payroll/', { action: 'pay_salary', payroll_id: selectedRecord.id, amount: paymentAmount, payment_date: paymentDate, payment_mode: paymentMode, remark: paymentRemark }), 'Salary payment recorded', () => { setSalaryFormOpen(false); setPaymentAmount(''); setPaymentRemark(''); }) : run(() => httpClient.post(api + 'payroll/', { action: 'advance', employee_id: employeeId, amount: advanceAmount, date: advanceDate, remark: advanceRemark }), 'Salary advance saved', () => { setSalaryFormOpen(false); setAdvanceAmount(''); setAdvanceRemark(''); })}>{busy ? 'Saving...' : salaryAction === 'salary' ? 'Confirm Salary Payment' : 'Save Advance'}</button><button type="button" className="workforceSalarySecondary" onClick={() => setSalaryFormOpen(false)}>Cancel</button></div>
+                            </div></div>}
+                            {rows.some(needsCalculation) && <p className="workforceSalaryHint">Recorded balance excludes salaries that need calculation or recalculation.</p>}
                             <h3 className="workforceSalaryListHeading">Employee Salary Register <small>{visible.length} employees</small></h3>
-                            <div className="workforceTable"><table><thead><tr><th>Employee</th><th>Gross Salary</th><th>Advance</th><th>Salary Paid</th><th>Total Paid</th><th>Remaining</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-                                {pageRows(visible, 'Salary').map(r => <React.Fragment key={r.key}><tr><td><strong>{r.employee}</strong><small className="workforceSalaryMonth">{String(r.month).padStart(2, '0')}/{r.year}</small></td><td>{r.payroll ? money(r.gross) : '—'}</td><td>{money(r.advance)}</td><td>{money(r.salaryPaid)}</td><td>{money(r.advance + r.salaryPaid)}</td><td>{r.payroll ? money(Math.max(0, r.remaining)) : '—'}</td><td><span className={`workforceSalaryStatus ${getStatus(r).toLowerCase().replace(/\s+/g, '-')}`}>{getStatus(r)}</span></td><td><div className="workforceSalaryRowActions"><button type="button" onClick={() => openForm(r)}>Manage</button><button type="button" className="workforceSalarySecondary" onClick={() => setExpandedSalaryRow(v => v === r.key ? '' : r.key)}>{expandedSalaryRow === r.key ? 'Hide' : 'Details'}</button></div></td></tr>
-                                    {expandedSalaryRow === r.key && <tr className="workforceSalaryDetailRow"><td colSpan={8}><div className="workforceSalaryDetail"><h4>{r.employee} — Complete Salary Details</h4>{r.payroll ? <div className="workforceSalaryBreakdown"><div><span>Period</span><strong>{displayDate(r.payroll.start_date)} – {displayDate(r.payroll.end_date)}</strong></div><div><span>Present / Half Days</span><strong>{r.payroll.present_days || 0} / {r.payroll.half_days || 0}</strong></div><div><span>Hours / Paid Leave</span><strong>{r.payroll.worked_hours || 0} / {r.payroll.paid_leave_days || 0}</strong></div><div><span>Net Salary</span><strong>{money(r.payroll.calculated_salary)}</strong></div></div> : <p>Payroll not generated for this month.</p>}<h4>Advance & Salary Payment History</h4>{r.transactions.length ? <div className="workforceTable"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Mode</th><th>Remark</th></tr></thead><tbody>{r.transactions.map(t => <tr key={t.key}><td>{displayDate(t.date)}</td><td>{t.type}</td><td>{money(t.amount)}</td><td>{t.mode}</td><td>{t.remark || '—'}</td></tr>)}</tbody></table></div> : <p>No payments recorded for this month.</p>}</div></td></tr>}
+                            <div className="workforceTable"><table><thead><tr><th>Employee</th><th>Earned Salary</th><th>Total Paid</th><th>Balance</th><th>Actions</th></tr></thead><tbody>
+                                {visible.slice((salaryPage - 1) * PAGE_SIZE, salaryPage * PAGE_SIZE).map(r => <React.Fragment key={r.key}><tr><td><strong>{r.employee}</strong><small className="workforceSalaryMonth">{getStatus(r)}</small></td><td>{r.payroll ? money(r.gross) : '—'}</td><td>{money(r.advance + r.salaryPaid)}</td><td>{!needsCalculation(r) ? money(Math.max(0, r.remaining)) : '—'}</td><td><div className="workforceSalaryRowActions"><button type="button" disabled={busy} onClick={() => openForm(r)}>{needsCalculation(r) ? 'Calculate' : 'Pay'}</button><button type="button" className="workforceSalarySecondary" disabled={busy} onClick={() => openForm(r, 'advance')}>Advance</button><button type="button" className="workforceSalarySecondary" onClick={() => setExpandedSalaryRow(v => v === r.key ? '' : r.key)}>{expandedSalaryRow === r.key ? 'Hide' : 'Details'}</button></div></td></tr>
+                                    {expandedSalaryRow === r.key && <tr className="workforceSalaryDetailRow"><td colSpan={5}><div className="workforceSalaryDetail"><h4>{r.employee} — Complete Salary Details</h4>{r.payroll ? <div className="workforceSalaryBreakdown"><div><span>Period</span><strong>{displayDate(r.payroll.start_date)} – {displayDate(r.payroll.end_date)}</strong></div><div><span>Present / Half Days</span><strong>{r.payroll.present_days || 0} / {r.payroll.half_days || 0}</strong></div><div><span>Hours / Paid Leave</span><strong>{r.payroll.worked_hours || 0} / {r.payroll.paid_leave_days || 0}</strong></div><div><span>Net Salary</span><strong>{money(r.payroll.calculated_salary)}</strong></div></div> : <p>Payroll not generated for this month.</p>}<p>Advance paid: {money(r.advance)} · Salary paid: {money(r.salaryPaid)}{r.payroll && r.advance + r.salaryPaid > r.gross ? ` · Excess paid: ${money(r.advance + r.salaryPaid - r.gross)}` : ''}</p><h4>Advance & Salary Payment History</h4>{r.transactions.length ? <div className="workforceTable"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Mode</th><th>Remark</th></tr></thead><tbody>{r.transactions.map(t => <tr key={t.key}><td>{displayDate(t.date)}</td><td>{t.type}</td><td>{money(t.amount)}</td><td>{t.mode}</td><td>{t.remark || '—'}</td></tr>)}</tbody></table></div> : <p>No payments recorded for this month.</p>}</div></td></tr>}
                                 </React.Fragment>)}
-                                {!visible.length && <tr><td colSpan={8}>No employees found for these filters.</td></tr>}
+                                {!visible.length && <tr><td colSpan={5}>No employees found for these filters.</td></tr>}
                             </tbody></table></div>
-                            <Pagination total={visible.length} page={pages.Salary} onChange={p => changePage('Salary', p)} />
+                            <Pagination total={visible.length} page={salaryPage} onChange={p => changePage('Salary', p)} />
                         </>;
                     })()}
                 </section>

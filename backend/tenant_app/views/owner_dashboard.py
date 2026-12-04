@@ -6,21 +6,32 @@ from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from admin_app.authentication import ROLE_OWNER, staff_identity_for_tenant
+from tenant_app.views.workforce import logged_employee, staff_permissions
 from admin_app.middlewares import bearer_token
 from admin_app.models import Tenant
-from admin_app.plan_catalog import codes_for_tenant
-from tenant_app.models import Order, StaffEmployee, StaffAttendance, StaffLeave, Reservation, RestaurantExpense, DiningTable
+from admin_app.plan_catalog import codes_for_tenant, plan_name_of
+from tenant_app.models import Order, StaffEmployee, StaffAttendance, StaffLeave, Reservation, RestaurantExpense, DiningTable, Menu, Category, Item
 
 
 class OwnerDashboardAPI(APIView):
     def get(self, request, tenant=None):
         identity = staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name)
-        if not identity or identity.role != ROLE_OWNER:
-            return Response({'error': 'Owner access required.'}, status=403)
+        if not identity:
+            return Response({'error': 'Authentication required.'}, status=403)
+        if identity.role != ROLE_OWNER:
+            employee = logged_employee(request)
+            if not employee or 'dashboard_revenue' not in staff_permissions(employee, request):
+                return Response({'error': 'Revenue dashboard permission required.'}, status=403)
         restaurant = Tenant.objects.filter(schema_name=request.tenant.schema_name).first()
         features = set(codes_for_tenant(restaurant))
         today = timezone.localdate()
         result = {'date': today.isoformat(), 'features': sorted(features), 'staff': {}, 'sales': None, 'reservations': None, 'expenses': None}
+        if identity.role == ROLE_OWNER and plan_name_of(restaurant) == 'starter' and 'menu' in features:
+            result['menu_summary'] = {
+                'menus': Menu.objects.count(),
+                'categories': Category.objects.count(),
+                'items': Item.objects.count(),
+            }
         if 'staff' in features:
             employees = StaffEmployee.objects.filter(is_active=True)
             attendance = StaffAttendance.objects.filter(date=today, employee__is_active=True)
@@ -52,10 +63,10 @@ class OwnerDashboardAPI(APIView):
                 'recent_orders': list(orders.order_by('-date').values('order_id', 'order_status', 'payment_status', 'final_amount', 'table_number', 'date')[:8]),
             }
             result['sales'] = sales
-        if 'reservation' in features:
+        if 'reservation' in features and (identity.role == ROLE_OWNER or 'reservations' in staff_permissions(employee, request)):
             reservations = Reservation.objects.filter(date=today)
             result['reservations'] = {'today': reservations.count(), 'pending': reservations.filter(reservation_status='Pending').count(), 'confirmed': reservations.filter(reservation_status='Confirm').count()}
-        if 'expense' in features:
+        if 'expense' in features and (identity.role == ROLE_OWNER or 'expenses' in staff_permissions(employee, request)):
             expenses = RestaurantExpense.objects.filter(expense_date=today)
             amount = expenses.aggregate(total=Sum('amount'))['total'] or 0
             result['expenses'] = {'today': float(amount), 'entries': expenses.count()}

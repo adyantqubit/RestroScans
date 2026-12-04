@@ -9,8 +9,42 @@ from rest_framework.response import Response
 from admin_app.authentication import ROLE_OWNER, staff_identity_for_tenant
 from admin_app.middlewares import bearer_token
 from admin_app.plan_catalog import codes_for_tenant
-from tenant_app.models import ExpenseCategory, ExpenseSubType, RestaurantExpense, StaffEmployee, StaffPayroll, StaffSalaryPayment, StaffSalaryAdvance
+from tenant_app.models import ExpenseCategory, ExpenseSubType, RestaurantExpense, StaffEmployee, StaffPayroll, StaffSalaryPayment, StaffSalaryAdvance, CashExpenseLink
 
+
+from tenant_app.views.workforce import logged_employee, staff_permissions
+from tenant_app.services.sse_bus import publish_tenant_event
+import logging
+logger = logging.getLogger(__name__)
+
+
+def expense_actor(request):
+    tenant = getattr(request, 'tenant', None)
+    if not tenant or tenant.schema_name == 'public':
+        return None, None, Response({'error': 'Restaurant tenant required'}, status=403)
+    identity = staff_identity_for_tenant(bearer_token(request), tenant.schema_name)
+    if not identity:
+        return None, None, Response({'error': 'Login required'}, status=403)
+    if 'expense' not in codes_for_tenant(tenant):
+        return None, None, Response({'error': 'Expenses are not included in this restaurant plan'}, status=403)
+    if identity.role == ROLE_OWNER:
+        return True, None, None
+    employee = logged_employee(request)
+    if not employee:
+        return None, None, Response({'error': 'Active staff login required'}, status=403)
+    if 'expenses' not in staff_permissions(employee, request):
+        return None, None, Response({'error': 'Expenses & Cash Handover permission required'}, status=403)
+    return False, employee, None
+
+
+def notify_cash_expense(request, expense):
+    expense_id = expense.pk
+    def publish():
+        try:
+            publish_tenant_event(request.tenant.schema_name, 'CashHandoverChanged', action='expense', expense_id=expense_id)
+        except Exception:
+            logger.exception('Cash expense SSE notification failed')
+    transaction.on_commit(publish)
 
 def guard(request):
     tenant = getattr(request, 'tenant', None)
@@ -48,7 +82,7 @@ def expense_data(obj, request=None):
             'expense_time': obj.expense_time.strftime('%H:%M'),
             'quantity': str(obj.quantity) if obj.quantity is not None else '',
             'amount': str(obj.amount), 'created_by': obj.created_by,
-            'paid_by': obj.paid_by, 'payment_type': obj.payment_type, 'remark': obj.remark}
+            'paid_by': obj.paid_by, 'payment_type': obj.payment_type, 'cheque_number': obj.cheque_number, 'remark': obj.remark}
 
 
 def expense_filters(request):
@@ -68,7 +102,7 @@ def expense_filters(request):
     search = request.query_params.get('search', '').strip()
     if search:
         from django.db.models import Q
-        qs = qs.filter(Q(name__icontains=search) | Q(paid_by__icontains=search) | Q(remark__icontains=search) | Q(party_name__icontains=search) | Q(invoice_number__icontains=search))
+        qs = qs.filter(Q(name__icontains=search) | Q(paid_by__icontains=search) | Q(remark__icontains=search) | Q(party_name__icontains=search) | Q(invoice_number__icontains=search) | Q(cheque_number__icontains=search))
     payment = request.query_params.get('payment_type')
     if payment:
         qs = qs.filter(payment_type=payment)
@@ -112,8 +146,12 @@ def validated_payload(data, existing=None):
     raw_time = str(field('expense_time', timezone.localtime().strftime('%H:%M')))
     expense_time = datetime.strptime(raw_time[:5], '%H:%M').time()
     payment_type = str(field('payment_type', 'Cash'))
-    if payment_type not in ('Cash', 'UPI', 'Bank', 'Card', 'Other'):
+    if payment_type not in ('Cash', 'UPI', 'Bank', 'Card', 'Cheque', 'Other'):
         raise ValueError('Invalid payment type')
+    raw_cheque = field('cheque_number')
+    cheque_number = str(raw_cheque).strip() if raw_cheque is not None and payment_type == 'Cheque' else ''
+    if payment_type == 'Cheque' and (not cheque_number or len(cheque_number) > 100):
+        raise ValueError('Cheque number is required and must be at most 100 characters')
     nature = str(field('expense_nature', 'Direct')).strip()
     if nature not in ('Direct', 'Indirect'):
         raise ValueError('Choose Direct Expense or Indirect Expense')
@@ -127,13 +165,13 @@ def validated_payload(data, existing=None):
     return dict(category=category, expense_nature=nature, sub_type=None, party_name=party_name,
                 invoice_number=invoice_number, invoice_date=invoice_date,
                 name=name, paid_by=paid_by, amount=amount, quantity=quantity,
-                expense_date=expense_date, expense_time=expense_time, payment_type=payment_type,
+                expense_date=expense_date, expense_time=expense_time, payment_type=payment_type, cheque_number=cheque_number,
                 remark=str(field('remark'))[:3000])
 
 
 class ExpenseCategoriesAPI(APIView):
     def get(self, request):
-        denied = guard(request)
+        owner, employee, denied = expense_actor(request)
         if denied is not None: return denied
         return Response({'results': [category_data(c) for c in ExpenseCategory.objects.all()]})
 
@@ -175,7 +213,7 @@ class ExpenseSubTypesAPI(APIView):
 
 class ExpensesAPI(APIView):
     def get(self, request):
-        denied = guard(request)
+        owner, employee, denied = expense_actor(request)
         if denied is not None: return denied
         try:
             qs = expense_filters(request)
@@ -190,19 +228,30 @@ class ExpensesAPI(APIView):
             return Response({'error': 'Invalid filter: ' + str(exc)}, status=400)
 
     def post(self, request):
-        denied = guard(request)
+        owner, employee, denied = expense_actor(request)
         if denied is not None: return denied
         try:
             validate_invoice(request.FILES.get('invoice_file'))
             payload = validated_payload(request.data)
             with transaction.atomic():
                 identity = staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name)
-                obj = RestaurantExpense.objects.create(**payload, created_by=f'Owner #{identity.user_id}')
+                if not owner:
+                    from tenant_app.views.cash_handover import cash_balance
+                    locked = StaffEmployee.objects.select_for_update().get(pk=employee.pk)
+                    payload['paid_by'] = locked.name
+                    obj = RestaurantExpense.objects.create(**payload, created_by=f'Staff: {locked.name}')
+                    if payload['payment_type'] == 'Cash' and 'cash_handover' in codes_for_tenant(request.tenant):
+                        deduction = min(payload['amount'], max(Decimal('0'), cash_balance(locked)))
+                        if deduction > 0:
+                            CashExpenseLink.objects.create(employee=locked, expense=obj, deducted_amount=deduction)
+                    notify_cash_expense(request, obj)
+                else:
+                    obj = RestaurantExpense.objects.create(**payload, created_by=f'Owner #{identity.user_id}')
                 if request.FILES.get('invoice_file'):
                     obj.invoice_file = request.FILES['invoice_file']
                     obj.save(update_fields=['invoice_file'])
             return Response(expense_data(obj, request), status=201)
-        except (ValueError, TypeError, InvalidOperation, ExpenseCategory.DoesNotExist) as exc:
+        except (ValueError, TypeError, InvalidOperation, ExpenseCategory.DoesNotExist, StaffEmployee.DoesNotExist) as exc:
             return Response({'error': 'Invalid expense details: ' + str(exc)}, status=400)
 
 
@@ -210,40 +259,61 @@ class ExpenseDetailAPI(APIView):
     def patch(self, request, pk):
         denied = guard(request)
         if denied is not None: return denied
-        obj = RestaurantExpense.objects.filter(pk=pk).first()
-        if obj is None: return Response({'error': 'Expense not found'}, status=404)
         try:
             validate_invoice(request.FILES.get('invoice_file'))
-            payload = validated_payload(request.data, obj)
-            for key, value in payload.items(): setattr(obj, key, value)
-            if request.FILES.get('invoice_file'):
-                obj.invoice_file = request.FILES['invoice_file']
-            if str(request.data.get('remove_invoice', '')).lower() == 'true':
-                obj.invoice_file = None
-            obj.save()
+            with transaction.atomic():
+                obj = RestaurantExpense.objects.select_for_update().filter(pk=pk).first()
+                if obj is None: return Response({'error': 'Expense not found'}, status=404)
+                link = CashExpenseLink.objects.filter(expense=obj).first()
+                if link:
+                    StaffEmployee.objects.select_for_update().get(pk=link.employee_id)
+                payload = validated_payload(request.data, obj)
+                if link:
+                    old_deduction = link.deducted_amount if link.deducted_amount is not None else obj.amount
+                    deduction = min(old_deduction, payload['amount']) if payload['payment_type'] == 'Cash' else Decimal('0')
+                    if deduction > 0:
+                        link.deducted_amount = deduction
+                        link.save(update_fields=['deducted_amount'])
+                    else:
+                        link.delete()
+                for key, value in payload.items(): setattr(obj, key, value)
+                if request.FILES.get('invoice_file'):
+                    obj.invoice_file = request.FILES['invoice_file']
+                if str(request.data.get('remove_invoice', '')).lower() == 'true':
+                    obj.invoice_file = None
+                obj.save()
+                notify_cash_expense(request, obj)
             return Response(expense_data(obj, request))
-        except (ValueError, TypeError, InvalidOperation, ExpenseCategory.DoesNotExist) as exc:
+        except (ValueError, TypeError, InvalidOperation, ExpenseCategory.DoesNotExist, StaffEmployee.DoesNotExist) as exc:
             return Response({'error': 'Invalid expense details: ' + str(exc)}, status=400)
 
     def delete(self, request, pk):
         denied = guard(request)
         if denied is not None: return denied
-        deleted, _ = RestaurantExpense.objects.filter(pk=pk).delete()
-        if not deleted: return Response({'error': 'Expense not found'}, status=404)
+        with transaction.atomic():
+            obj = RestaurantExpense.objects.select_for_update().filter(pk=pk).first()
+            if obj is None: return Response({'error': 'Expense not found'}, status=404)
+            link = CashExpenseLink.objects.filter(expense=obj).first()
+            if link:
+                StaffEmployee.objects.select_for_update().get(pk=link.employee_id)
+                link.delete()
+            notify_cash_expense(request, obj)
+            obj.delete()
         return Response({'status': 'deleted'})
 
 
 class ExpenseStaffAPI(APIView):
     def get(self, request):
-        denied = guard(request)
+        owner, employee, denied = expense_actor(request)
         if denied is not None: return denied
-        return Response({'results': [{'id': e.pk, 'name': e.name} for e in StaffEmployee.objects.filter(is_active=True).order_by('name')]})
+        staff = StaffEmployee.objects.filter(is_active=True).order_by('name') if owner else StaffEmployee.objects.filter(pk=employee.pk)
+        return Response({'results': [{'id': e.pk, 'name': e.name} for e in staff]})
 
 
 class ExpensePayrollSyncAPI(APIView):
     """Read payroll transactions directly; write via the existing validated payroll API."""
     def get(self, request):
-        denied = guard(request)
+        owner, employee, denied = expense_actor(request)
         if denied is not None: return denied
         start, end = request.query_params.get('start_date'), request.query_params.get('end_date')
         try:

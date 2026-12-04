@@ -154,6 +154,24 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class ComplaintOrderListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        rows = super().to_representation(data)
+        ids = [row['id'] for row in rows]
+        counts = dict(OrderItem.objects.filter(order_id_id__in=ids)
+                      .exclude(customer_complaint='').exclude(customer_complaint__isnull=True)
+                      .values('order_id_id').annotate(total=Count('pk'))
+                      .values_list('order_id_id', 'total')) if ids else {}
+        unread = {}
+        if ids:
+            for order_id, item_id in OrderItem.objects.filter(order_id_id__in=ids, complaint_acknowledged_at__isnull=True).exclude(customer_complaint='').exclude(customer_complaint__isnull=True).values_list('order_id_id', 'pk'):
+                unread.setdefault(order_id, []).append(item_id)
+        for row in rows:
+            row['unread_complaint_ids'] = unread.get(row['id'], [])
+            row['complaint_count'] = counts.get(row['id'], 0)
+        return rows
+
+
 class AllOrderSerializer(serializers.ModelSerializer):
     table_location = serializers.SerializerMethodField()
 
@@ -174,12 +192,14 @@ class AllOrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = "__all__"
+        list_serializer_class = ComplaintOrderListSerializer
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         fields = "__all__"
+        read_only_fields = ("customer_complaint", "complaint_created_at", "complaint_acknowledged_at", "complaint_adjustment_amount")
 
 
 class OrderItemWithOrderIdSerializer(serializers.ModelSerializer):
@@ -188,6 +208,7 @@ class OrderItemWithOrderIdSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         fields = "__all__"
+        read_only_fields = ("customer_complaint", "complaint_created_at", "complaint_acknowledged_at", "complaint_adjustment_amount")
 
 
 class AppThemeSerializer(serializers.ModelSerializer):

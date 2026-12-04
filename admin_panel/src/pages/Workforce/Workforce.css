@@ -857,3 +857,26 @@
         padding: 13px
     }
 }
+
+
+/* File inputs stay in the original employee grid, without an extra container. */
+.workforceGrid input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.workforceGrid label>small {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 400;
+    color: #65758b;
+}
+/* Compact salary workflow; scoped to the existing salary page. */
+.workforceSalaryPage .workforceSalaryStats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.workforceSalaryOverlay { position: fixed; inset: 0; z-index: 1500; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.workforceSalaryOverlay .workforceSalaryForm { width: min(640px, 100%); max-height: 90vh; overflow-y: auto; margin: 0; box-sizing: border-box; }
+.workforceSalaryPage .workforceSalaryRowActions { flex-wrap: wrap; }
+@media (max-width: 600px) { .workforceSalaryPage .workforceSalaryStats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .workforceSalaryOverlay .workforceSalaryFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

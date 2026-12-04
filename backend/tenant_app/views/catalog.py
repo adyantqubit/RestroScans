@@ -1,5 +1,7 @@
 import logging
 from django.db.models import Avg
+from django.db import transaction
+from ..services.sse_bus import publish_tenant_event
 
 from rest_framework import status
 from rest_framework.response import Response
@@ -10,6 +12,16 @@ from common.listing import list_page
 from ..models import Category, Item, Menu, Offer, OfferItem
 from ..repositories.catalog_repository import getBestproduct
 from ..serializers import *
+
+def notify_catalog_changed(request):
+    schema = request.tenant.schema_name
+    def publish():
+        try:
+            publish_tenant_event(schema, 'CatalogChanged')
+        except Exception:
+            logging.getLogger(__name__).exception('Catalog SSE publish failed')
+    transaction.on_commit(publish)
+
 
 def items_with_ratings(queryset):
     return queryset.annotate(average_rating_value=Avg("orderitem__rating"))
@@ -60,6 +72,7 @@ class MenuAPIView(APIView):
      
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
     # End of addition
@@ -81,6 +94,7 @@ class MenuAPIView(APIView):
         serializedData = MenuListSerializer(menuObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             # return Response({"msg":"Updated"}, status=status.HTTP_201_CREATED)
             return Response({
                 "msg": "Updated Successfully",
@@ -99,6 +113,7 @@ class MenuAPIView(APIView):
         menu = Menu.objects.get(id=id)
         if menu :
             menu.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -114,6 +129,7 @@ class CategoryAPIView(APIView):
         serializedData = CategorySaveSerializer(data=request.data)
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
     # End of addition
@@ -135,6 +151,7 @@ class CategoryAPIView(APIView):
         serializedData = CategorySaveSerializer(categoryObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({
                 "msg": "Updated Successfully",
                 "menuList": menuData.data,
@@ -152,6 +169,7 @@ class CategoryAPIView(APIView):
         category = Category.objects.get(id=id)
         if category :
             category.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -167,6 +185,7 @@ class ItemAPIView(APIView):
         serializedData = ItemSaveSerializer(data=request.data)
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
     # End of addition
@@ -179,6 +198,7 @@ class ItemAPIView(APIView):
         serializedData = ItemSaveSerializer(itemObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Updated Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
     # End of addition
@@ -190,6 +210,7 @@ class ItemAPIView(APIView):
         item = Item.objects.get(id=id)
         if item :
             item.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -218,6 +239,7 @@ class OfferAPIView(APIView):
      
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Banner/Offer Added Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
     # End of addition
@@ -236,6 +258,7 @@ class OfferAPIView(APIView):
         serializedData = OfferBannerSerializer(offerObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({
                 "msg": "Updated Successfully",
                 "offerBanner": offerbannerSerializer.data,
@@ -249,6 +272,7 @@ class OfferAPIView(APIView):
         category = Offer.objects.get(id=id)
         if category :
             category.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -267,6 +291,7 @@ class OfferItemsAPIView(APIView):
      
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Banner/Offer Item Added Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
         # End of addition by Yuvraj Sahu on 07-05-2023
@@ -279,6 +304,7 @@ class OfferItemsAPIView(APIView):
         serializedData = OfferallItemsSerializer(itemObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Updated Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": "This item already exist with other offer"}, 400)
 
@@ -287,6 +313,7 @@ class OfferItemsAPIView(APIView):
         category = OfferItem.objects.get(id=id)
         if category :
             category.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -377,6 +404,7 @@ class MenuDetailsAPI(APIView):
 
         if menuListSerializer.is_valid():
             menuListSerializer.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully" }, status=status.HTTP_201_CREATED)
         return Response({"error": menuListSerializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -431,6 +459,7 @@ class CategoryDetailsAPI(APIView):
             categorySaveSerializer = CategorySaveSerializer(data=request.data)
         if categorySaveSerializer.is_valid():
             categorySaveSerializer.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully" }, status=status.HTTP_201_CREATED)
         return Response({"error": categorySaveSerializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -498,6 +527,7 @@ class ItemDetailsAPI(APIView):
             itemSaveSerializer = ItemSaveSerializer(data=request.data)
         if itemSaveSerializer.is_valid():
             itemSaveSerializer.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully" }, status=status.HTTP_201_CREATED)
         return Response({"error": itemSaveSerializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -578,6 +608,7 @@ class BannerOfferAPIView(APIView):
             offerBannerSave = OfferBannerSerializer(data=request.data)
         if offerBannerSave.is_valid():
             offerBannerSave.save()
+            notify_catalog_changed(request)
             # Addition by Om Shrivastava on 06-09-23
             # Reason : Set the all offer data
             offerBannerCount=Offer.objects.all().count() 
@@ -603,6 +634,7 @@ class BannerOfferAPIView(APIView):
         offerSerializer = OfferBannerSerializer(item, data=request.data,partial=True)
         if offerSerializer.is_valid():
             offerSerializer.save()
+            notify_catalog_changed(request)
             itemList=Offer.objects.all().order_by("-id")
             itemListSerializer=OfferBannerSerializer(itemList,many=True)
             return Response({
@@ -653,6 +685,7 @@ class BannerOfferAPIView(APIView):
         category = Offer.objects.get(id=id)
         if category :
             category.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)
 
@@ -724,7 +757,7 @@ class BannerItemAPIView(APIView):
             offerBannerSave = OfferallItemsSerializer(data=request.data)
         if offerBannerSave.is_valid():
             offerBannerSave.save()
-           
+            notify_catalog_changed(request)
             offerBannerCount=OfferItem.objects.select_related('offer_name', 'item_name').count() 
            
         
@@ -770,6 +803,7 @@ class MenuCategoryItemAPIView(APIView):
         serializedData = MenuListSerializer(data=request.data)
         if serializedData.is_valid():
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({"msg": "Saved Successfully"}, status=status.HTTP_201_CREATED)
         return Response({"error": serializedData.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -787,6 +821,7 @@ class MenuCategoryItemAPIView(APIView):
         serializedData = MenuListSerializer(menuObj, data=request.data)
         if serializedData.is_valid(raise_exception=True):
             serializedData.save()
+            notify_catalog_changed(request)
             return Response({
                 "msg": "Updated Successfully",
                 "menuList": menuData.data,
@@ -800,5 +835,6 @@ class MenuCategoryItemAPIView(APIView):
         menu = Menu.objects.get(id=id)
         if menu :
             menu.delete()
+            notify_catalog_changed(request)
             return Response({"msg": "Deleted Successfully"}, 200)
         return Response({"error": "error"}, 404)

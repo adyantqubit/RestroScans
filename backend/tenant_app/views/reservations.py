@@ -8,6 +8,10 @@ from ..models import Order, OrderItem, Reservation, Setting
 from ..order_access import ensure_order_access
 from ..serializers import OrderItemSerializer, OrderSerializer, ReservationSerializer, SettingSaveSerializer
 from ..services.reservation_service import notify_if_confirmed
+from ..services.sse_bus import publish_tenant_event
+import logging
+
+logger = logging.getLogger(__name__)
 
 RESERVATION_SORT_COLUMNS = {
     'id': 'id',
@@ -15,7 +19,7 @@ RESERVATION_SORT_COLUMNS = {
     'contact_number': 'contact_number',
     'table_number': 'table_number',
     'reservation_status': 'reservation_status',
-    'date': 'date',
+    'date': ('date', 'time'),
     'time': 'time',
     'number_of_person': 'number_of_person',
 }
@@ -31,7 +35,11 @@ class PostReservationAPIView(APIView):
         serializer = ReservationSerializer(data=data)
         if not serializer.is_valid():
             return Response({'error': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
-        serializer.save()
+        saved = serializer.save()
+        try:
+            publish_tenant_event(request.tenant.schema_name, 'ReservationChanged', reservation_id=saved.pk, action='created')
+        except Exception:
+            logger.exception('Reservation SSE publish failed')
         return Response({'msg': 'success', 'reservation': serializer.data}, status=status.HTTP_201_CREATED)
 
 
@@ -51,6 +59,8 @@ class GetReservationsAPIView(APIView):
             bookings = bookings.filter(date=today)
         elif when == 'upcoming':
             bookings = bookings.filter(date__gte=today)
+        elif when == 'past':
+            bookings = bookings.filter(date__lt=today)
         rows, count = list_page(
             bookings,
             payload,
@@ -94,4 +104,8 @@ class UpdateReservationAPI(APIView):
             return Response({'msg': 'Not Saved', 'error': serializer.errors}, status=status.HTTP_200_OK)
         saved = serializer.save()
         notify_if_confirmed(saved, previous_status)
+        try:
+            publish_tenant_event(request.tenant.schema_name, 'ReservationChanged', reservation_id=saved.pk, action='updated')
+        except Exception:
+            logger.exception('Reservation SSE publish failed')
         return Response({'msg': 'Saved Successfully', 'reservationData': serializer.data}, status=status.HTTP_201_CREATED)

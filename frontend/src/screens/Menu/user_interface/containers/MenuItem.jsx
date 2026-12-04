@@ -97,52 +97,50 @@ function MenuItem() {
     }
   }
 
+  var tenantt = localStorage.getItem("tenantName");
+  var restaurant_name = localStorage.getItem("restroName") || "";
   useEffect(() => {
-    getMenu(tenantt);
-    getOffer(tenantt);
-    setVidRef(document.querySelector(".react-player"));
-  }, []);
-
-  useEffect(() => {
-    if (!tenantt) return undefined;
+    if (!tenantt) return;
     let mounted = true;
-    const syncAvailability = async () => {
+    let busy = false;
+    let pending = false;
+    const refresh = async () => {
+      if (!mounted) return;
+      if (busy) { pending = true; return; }
+      busy = true;
       try {
-        const catalog = await loadMenuScreen(tenantt);
-        if (mounted && catalog?.itemList) setItemList(catalog.itemList);
-      } catch (_) { /* Keep the current menu if temporarily offline. */ }
+        const [catalog, offers] = await Promise.all([loadMenuScreen(tenantt), loadOfferScreen(tenantt)]);
+        if (!mounted) return;
+        if (catalog) {
+          setmenuList(catalog.menuList);
+          setCategoryList(catalog.categoryList);
+          setItemList(catalog.itemList);
+          setShowItemRatings(catalog.showItemRatings);
+          setfilterCategory(previous => previous.length === 1 ? catalog.menuList.filter(row => row.id === previous[0].id) : catalog.menuList);
+          setBestProduct(catalog.topProducts);
+          setIsLoader(false);
+        }
+        if (offers) {
+          setOfferBanner(offers.offerBanner);
+          setOfferList(offers.offerItemList);
+          setIsLoader(false);
+        }
+      } catch (_) { /* Retain the last successful catalog. */ }
+      finally {
+        busy = false;
+        if (pending && mounted) { pending = false; refresh(); }
+      }
     };
-    const timer = window.setInterval(syncAvailability, 12000);
-    const onFocus = () => syncAvailability();
-    window.addEventListener('focus', onFocus);
-    return () => { mounted = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+    window.addEventListener('restro-catalog-sse', refresh);
+    window.addEventListener('restro-order-sse-connected', refresh);
+    refresh();
+    setVidRef(document.querySelector('.react-player'));
+    return () => {
+      mounted = false;
+      window.removeEventListener('restro-catalog-sse', refresh);
+      window.removeEventListener('restro-order-sse-connected', refresh);
+    };
   }, [tenantt]);
-
-  var tenantt = localStorage.getItem("tenantName")
-  // Empty until the restaurant name is saved; opening this page straight after a redirect otherwise reads null.
-  var restaurant_name = localStorage.getItem("restroName") || ""
-
-  const getMenu = async () => {
-    const catalog = await loadMenuScreen(tenantt);
-    if (catalog) {
-      setIsLoader(false)
-      setmenuList(catalog.menuList);
-      setCategoryList(catalog.categoryList)
-      setItemList(catalog.itemList)
-      setShowItemRatings(catalog.showItemRatings)
-      setfilterCategory(catalog.menuList)
-      setBestProduct(catalog.topProducts)
-    }
-  };
-
-  const getOffer = async () => {
-    const offers = await loadOfferScreen(tenantt);
-    if (offers) {
-      setIsLoader(false)
-      setOfferBanner(offers.offerBanner);
-      setOfferList(offers.offerItemList)
-    }
-  };
 
   const no_data = [];
 
@@ -1356,7 +1354,7 @@ function MenuItem() {
               </FlippingPages>
             </div>
 
-            <br />
+            {/* <br /> */}
 
             <div className="main_footer_container" style={{ backgroundColor: colors.subheadingBackgroundColor }}>
               <div className="drawerBtn" onClick={e => {

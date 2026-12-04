@@ -9,7 +9,7 @@ import CustomButton from '../../../../components/erp/CustomButton'
 import { useDashboardState } from "../../usestate/dashboardState";
 import { hasFeature } from '../../../../plans';
 
-const StaffTableDashboard = lazy(() => import('../../../StaffPortal/StaffTableDashboard'));
+const StaffTableDashboard = lazy(() => import('../../../Dashboard/Dashboard').then(module => ({ default: module.StaffTableDashboard })));
 
 function restaurantName() {
   try {

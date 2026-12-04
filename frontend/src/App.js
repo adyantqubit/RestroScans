@@ -75,12 +75,7 @@ function App() {
       const nextStatus = response.order.order_status
       const nextPayment = response.order.payment_status
       const itemsKey = JSON.stringify((response.orderItem || []).map((item) => [item.id, item.quantity, item.item_status, item.price]))
-      if (!lastStatus) {
-        lastStatus = nextStatus
-        lastPayment = nextPayment
-        lastItems = itemsKey
-        return
-      }
+      
       if (nextStatus === lastStatus && nextPayment === lastPayment && itemsKey === lastItems) {
         return
       }
@@ -90,45 +85,54 @@ function App() {
       // The API already returns flat item rows (price, quantity, ...), the shape the pages read.
       updateOrderOnUI({ fields: response.order }, response.orderItem || [])
     }
-    pullOrder()
-    let connected = false
-    const timer = setInterval(() => {
-      if (!connected) pullOrder()
-    }, 20000)
-    let socket
+    pullOrder().catch(() => {})
     let closed = false
-    let retry
-    const openSocket = async () => {
+    let source = null
+    let retry = null
+    let attempts = 0
+    let inFlight = false
+    const onChange = async (message) => {
+      if (closed) return
+      try {
+        const event = JSON.parse(message?.data || '{}')
+        window.dispatchEvent(new CustomEvent('restro-order-sse', { detail: event }))
+      } catch (_) { /* Ignore malformed SSE payloads. */ }
+      if (inFlight) return
+      inFlight = true
+      try { await pullOrder() } catch (err) { /* retry on next event */ }
+      finally { inFlight = false }
+    }
+    const scheduleRetry = () => {
+      if (closed || retry) return
+      retry = setTimeout(() => { retry = null; connect() }, Math.min(30000, 3000 * 2 ** Math.min(attempts++, 4)))
+    }
+    const connect = async () => {
+      if (closed || source) return
       try {
         const stored = secureLocalStorage.getItem('order')
-        if (!stored || !stored.order_id) return
-        const response = await API.post('/order-events/ws-ticket/', { order_id: stored.order_id })
-        const ticket = response.data && response.data.data ? response.data.data.ticket : ''
-        if (!ticket || closed) return
-        const pageProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-        const origin = siteConfig.wsOrigin || `${pageProto}//${window.location.host}`
-        const params = new URLSearchParams({ ticket })
-        const slug = resolveTenantSlug()
-        if (siteConfig.wsOrigin && slug) params.set('tenant', slug)
-        socket = new WebSocket(`${origin}/ws/orders/?${params.toString()}`)
-        socket.onopen = () => { connected = true }
-        socket.onmessage = () => pullOrder()
-        socket.onclose = () => {
-          connected = false
-          if (!closed) retry = setTimeout(openSocket, 5000)
-        }
-      } catch (err) {
-        connected = false
-      }
+        const response = await API.post('/order-events/ws-ticket/', stored?.order_id ? { order_id: stored.order_id } : { catalog_only: true })
+        if (closed) return
+        const ticket = response?.data?.data?.ticket
+        if (!ticket) throw new Error('SSE ticket missing')
+        // The Next.js API rewrite uses 127.0.0.1 as its upstream Host. The SSE
+        // endpoint requires the actual restaurant hostname for tenant isolation.
+        // Connect directly to Daphne, or configure a same-host SSE reverse proxy.
+        const sseOrigin = (process.env.REACT_APP_SSE_ORIGIN ||
+          `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '');
+        const stream = new EventSource(`${sseOrigin}/api/v1/order-events/stream/?${new URLSearchParams({ ticket })}`)
+        source = stream
+        stream.onopen = () => { attempts = 0; window.dispatchEvent(new Event("restro-order-sse-connected")) }
+        stream.addEventListener('order-change', onChange)
+        stream.addEventListener('catalog-availability', (message) => {
+          if (closed) return;
+          try { window.dispatchEvent(new CustomEvent('restro-catalog-sse', { detail: JSON.parse(message.data) })); } catch (_) {}
+        })
+        stream.onerror = () => { stream.close(); if (source === stream) source = null; scheduleRetry() }
+      } catch (err) { scheduleRetry() }
     }
-    openSocket()
-    return () => {
-      closed = true
-      clearInterval(timer)
-      clearTimeout(retry)
-      if (socket) socket.close()
-    }
-  }, [])
+    if (tenant) connect()
+    return () => { closed = true; clearTimeout(retry); if (source) source.close() }
+  }, [orders?.order_id, tenant])
 
   // Push notifications forwarded by the service worker carry the latest order and its items.
   const pushHandler = useRef(() => {})

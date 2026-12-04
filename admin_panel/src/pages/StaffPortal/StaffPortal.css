@@ -74,7 +74,7 @@
     color: #fff
 }
 
-.spRoot button:not(.spAdminReuse button) {
+.spRoot button:not(.spAdminReuse button):not(.stdRoot button) {
     border: 0;
     border-radius: 9px;
     padding: 12px 18px;
@@ -84,7 +84,7 @@
     cursor: pointer
 }
 
-.spRoot button:not(.spAdminReuse button):disabled {
+.spRoot button:not(.spAdminReuse button):not(.stdRoot button):disabled {
     opacity: .45;
     cursor: not-allowed
 }
@@ -445,7 +445,8 @@
 .spAdminReuse {
     min-width: 0;
     width: 100%;
-    overflow-x: auto
+    max-width: 100%;
+    overflow-x: clip
 }
 
 .spAdminReuse .spPanel {
@@ -583,18 +584,358 @@ body:has(.staff-portal) table thead *,
 body:has(.staff-portal) table thead svg {
     color: #ffffff !important;
 }
-@media(max-width:640px){.spRoot{padding:12px 8px 24px;min-width:0}.spContainer{width:100%;min-width:0}.spPanel{padding:14px 12px;border-radius:12px;margin-bottom:12px}.spPanel h2{font-size:18px}.spGrid{grid-template-columns:minmax(0,1fr);gap:12px}.spActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.spActions button{min-height:48px;padding:10px!important;white-space:normal}.spStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.spScroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}.spScroll table{min-width:540px}.spRoot input,.spRoot select{font-size:16px!important;min-height:44px}.spSharedContent{min-width:0;max-width:100%;overflow-x:hidden}.spAdminReuse{min-width:0;max-width:100%;overflow-x:auto}}
+
+@media(max-width:640px) {
+    .spRoot {
+        padding: 12px 8px 24px;
+        min-width: 0
+    }
+
+    .spContainer {
+        width: 100%;
+        min-width: 0
+    }
+
+    .spPanel {
+        padding: 14px 12px;
+        border-radius: 12px;
+        margin-bottom: 12px
+    }
+
+    .spPanel h2 {
+        font-size: 18px
+    }
+
+    .spGrid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px
+    }
+
+    .spActions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px
+    }
+
+    .spActions button {
+        min-height: 48px;
+        padding: 10px !important;
+        white-space: normal
+    }
+
+    .spStats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px
+    }
+
+    .spScroll {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch
+    }
+
+    .spScroll table {
+        min-width: 540px
+    }
+
+    .spRoot input,
+    .spRoot select {
+        font-size: 16px !important;
+        min-height: 44px
+    }
+
+    .spSharedContent {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: hidden
+    }
+
+    .spAdminReuse {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto
+    }
+}
 
 /* Staff mobile Orders: remove desktop filter-panel min heights. */
 @media(max-width:767px) {
-  .spAdminReuse { overflow-x:hidden!important; }
-  .spAdminReuse :is(input[type="search"], input[type="text"], select) { max-width:100%; box-sizing:border-box; }
-  .spAdminReuse .custom-list-controls-toolbar { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:10px!important; align-items:start!important; align-content:start!important; min-height:0!important; height:auto!important; margin:0 0 12px!important; padding:0!important; }
-  .spAdminReuse .custom-list-controls-field { display:flex!important; flex-direction:column!important; gap:5px!important; width:100%!important; min-width:0!important; min-height:0!important; height:auto!important; margin:0!important; padding:0!important; }
-  .spAdminReuse .custom-list-controls-field input,.spAdminReuse .custom-list-controls-field select { width:100%!important; min-height:42px!important; height:42px!important; margin:0!important; }
-  .spAdminReuse :is(.searchFilterContainer,.searchFilterWrapper,.filterContainer) { min-height:0!important; height:auto!important; align-content:start!important; }
+    .spAdminReuse {
+        overflow-x: hidden !important;
+    }
+
+    .spAdminReuse :is(input[type="search"], input[type="text"], select) {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .spAdminReuse .custom-list-controls-toolbar {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 10px !important;
+        align-items: start !important;
+        align-content: start !important;
+        min-height: 0 !important;
+        height: auto !important;
+        margin: 0 0 12px !important;
+        padding: 0 !important;
+    }
+
+    .spAdminReuse .custom-list-controls-field {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 5px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .spAdminReuse .custom-list-controls-field input,
+    .spAdminReuse .custom-list-controls-field select {
+        width: 100% !important;
+        min-height: 42px !important;
+        height: 42px !important;
+        margin: 0 !important;
+    }
+
+    .spAdminReuse :is(.searchFilterContainer, .searchFilterWrapper, .filterContainer) {
+        min-height: 0 !important;
+        height: auto !important;
+        align-content: start !important;
+    }
 }
 
-.spKitchenAlert{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:12px 14px;border-radius:12px;margin-bottom:12px}
-.spKitchenAlert span{flex:1;min-width:160px;font-size:13px}.spKitchenAlert button{background:#9a3412;color:white;border:0;border-radius:8px;padding:9px 12px;cursor:pointer}
-@media(max-width:600px){.spKitchenAlert{align-items:flex-start}.spKitchenAlert button{min-height:42px}}
+.spKitchenAlert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #9a3412;
+    padding: 12px 14px;
+    border-radius: 12px;
+    margin-bottom: 12px
+}
+
+.spKitchenAlert span {
+    flex: 1;
+    min-width: 160px;
+    font-size: 13px
+}
+
+.spKitchenAlert button {
+    background: #9a3412;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    cursor: pointer
+}
+
+@media(max-width:600px) {
+    .spKitchenAlert {
+        align-items: flex-start
+    }
+
+    .spKitchenAlert button {
+        min-height: 42px
+    }
+}
+
+/* Staff Portal uses the existing Admin Header shell. Prevent nested page-sized
+   wrappers from making the shared workspace scroll horizontally or jump. */
+.workspace:has(> .spSharedContent) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.workspace>.spSharedContent {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow-x: clip;
+}
+
+.workspace>.spRoot.spSharedContent {
+    min-height: 0;
+}
+
+.workspace .spSharedContent .spAdminReuse {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+.workspace .spSharedContent .spAdminReuse :is(.table-responsive, .spScroll) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767px) {
+    .workspace>.spSharedContent {
+        overflow-x: clip;
+    }
+}
+
+/* Keep the shared Admin Orders pagination accessible inside Staff Portal.
+   The table scrolls horizontally; the complete page scrolls vertically. */
+.workspace>.spSharedContent:has(.spAdminReuse .custom-list-pagination) {
+    overflow-y: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding-bottom: 24px;
+}
+
+.workspace .spSharedContent .spAdminReuse:has(.custom-list-pagination),
+.workspace .spSharedContent .spAdminReuse .custom-screen-page-stack,
+.workspace .spSharedContent .spAdminReuse .custom-screen-section--table {
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    min-height: 0;
+}
+
+.workspace .spSharedContent .spAdminReuse .table-wrapper {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.workspace .spSharedContent .spAdminReuse .custom-list-pagination {
+    display: block !important;
+    visibility: visible !important;
+    position: relative;
+    width: 100%;
+    clear: both;
+    margin-top: 12px;
+    padding-bottom: 12px;
+}
+
+/* Staff Orders: compact density matching the existing Admin Orders table.
+   Scoped to the reused Orders component; no API, SSE, or pagination changes. */
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) .table-responsive table,
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) .table-wrapper table {
+    border-collapse: collapse;
+}
+
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table thead th {
+    padding: 12px 8px !important;
+    line-height: 1.3 !important;
+    font-size: 12px !important;
+    height: auto !important;
+}
+
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table tbody td {
+    padding: 8px 8px !important;
+    line-height: 1.35 !important;
+    vertical-align: middle !important;
+    font-size: 13px !important;
+    height: auto !important;
+}
+
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table tbody tr {
+    height: auto !important;
+}
+
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table tbody td p,
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table tbody td small {
+    margin-top: 2px;
+    margin-bottom: 2px;
+    line-height: 1.3;
+}
+
+.spWorkspace .spAdminReuse:has(.custom-list-pagination) table tbody td button {
+    min-height: 0;
+    padding: 5px 9px;
+    line-height: 1.3;
+}
+
+
+/* Dashboard cards use the exact shared Owner Dashboard accordion and CSS. */
+.spRoot.spSharedContent:has(> .spDashboardSections) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.spDashboardSections {
+    display: grid;
+    gap: 20px;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 2px 36px;
+    box-sizing: border-box;
+}
+
+.spDashboardSections>.od-dashboard-accordion {
+    margin: 0;
+    min-width: 0;
+}
+
+.spDashboardSections .od-page {
+    padding: 8px 0;
+}
+
+/* FIX: The global .spRoot button rule was overriding the shared Owner
+   Dashboard accordion button and painting it teal. Scope the override
+   to the shared component; do not change unrelated staff buttons. */
+.spRoot .spDashboardSections .od-dashboard-accordion>button.od-dashboard-accordion-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+    color: #17283f;
+    box-shadow: none;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.spRoot .spDashboardSections .od-dashboard-accordion>button.od-dashboard-accordion-toggle:hover,
+.spRoot .spDashboardSections .od-dashboard-accordion>button.od-dashboard-accordion-toggle:focus-visible {
+    background: transparent;
+    background-color: transparent;
+    color: #17283f;
+}
+
+.spRoot .spDashboardSections .od-dashboard-accordion .od-dashboard-accordion-label>strong {
+    color: #17283f;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.spRoot .spDashboardSections .od-dashboard-accordion .od-dashboard-accordion-label>small {
+    color: #718096;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.spRoot .spDashboardSections .od-dashboard-accordion>button.od-dashboard-accordion-toggle>strong {
+    color: #17283f;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+@media (max-width: 480px) {
+    .spRoot .spDashboardSections .od-dashboard-accordion .od-dashboard-accordion-label>strong {
+        font-size: 17px;
+    }
+}

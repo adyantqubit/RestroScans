@@ -1,9 +1,9 @@
 .billingContainer {
-    font-family:monospace;
+    font-family: monospace;
     letter-spacing: 0.6px;
-    width: 300px;   
-    height:auto;
-    margin:20px auto;
+    width: 300px;
+    height: auto;
+    margin: 20px auto;
     border-radius: var(--radius-sm);
     padding: 2px 0;
     overflow-x: hidden;
@@ -18,11 +18,11 @@
     margin: 4px auto;
     display: flex;
     justify-content: flex-start;
-    gap:2px;
+    gap: 2px;
 }
 
 
-.Hotellabel{
+.Hotellabel {
     min-width: 100%;
     /* margin-bottom: 8px; */
     /* height: 50%; */
@@ -32,7 +32,7 @@
     text-align: center;
 }
 
-.centerLabel{
+.centerLabel {
     min-width: 100%;
     /* width: inherit; */
     /* height: 50%; */
@@ -43,8 +43,8 @@
 }
 
 
-.column1{
-    min-width:50%;
+.column1 {
+    min-width: 50%;
     display: flex;
 }
 
@@ -63,14 +63,14 @@
 }
 
 /* Added by ROhanKAnsari - 11/5/23 */
-.label1{
+.label1 {
     /* modified by Rohankansari - 14/5/23 */
     /* Reason - To Give less space between label and text */
-   /* Modification and addition by Om Shrivastava on 27-07-23
+    /* Modification and addition by Om Shrivastava on 27-07-23
    Reason : Set the min width */
     /* min-width: 32%; */
     min-width: 45%;
-/* End of modification and addition by Om Shrivastava on 27-07-23
+    /* End of modification and addition by Om Shrivastava on 27-07-23
    Reason : Set the min width */
     /* max-width: 45%; */
     /* width: inherit; */
@@ -213,19 +213,19 @@
 }
 
 .calculationBox {
-	  /* modified by :- Parineeta Gedam on 10-05-2023 */
+    /* modified by :- Parineeta Gedam on 10-05-2023 */
     width: 70%;
-    margin-right: 2%;   
+    margin-right: 2%;
     margin-bottom: 2%;
     /* commented by :- Parineeta Gedam on 10-05-2023 */
     /* height: 100px; */
 }
 
-.TotalBox{
+.TotalBox {
     width: 70%;
     margin-right: 4%;
     margin-bottom: 2%;
-    height: auto;  
+    height: auto;
 }
 
 .calculationLabel {
@@ -251,7 +251,7 @@
     font-weight: var(--font-weight-medium);
 }
 
-.TotalBoxContainer{
+.TotalBoxContainer {
     width: 100%;
     height: auto;
     /* Commented by Om shrivastava on 28-06-23
@@ -270,7 +270,7 @@
     justify-content: space-between;
 }
 
-.TotalLabel{
+.TotalLabel {
     font-size: var(--font-size-md);
     width: 20%;
     padding: 2% 4%;
@@ -280,7 +280,7 @@
     letter-spacing: 2px;
 }
 
-.TotalText{
+.TotalText {
     font-size: 17px;
     width: 80%;
     text-align: end;
@@ -294,20 +294,23 @@
 
 /* Added by :- Parineeta Gedam */
 
-.rate_us_container{
+.rate_us_container {
     margin-top: 5px;
 }
-.rate_us_heading{
+
+.rate_us_heading {
     font-size: var(--font-size-sm);
     text-align: center;
     font-weight: var(--font-weight-medium);
     font-family: var(--font-family);
 }
-.rate_us_btn_container{
+
+.rate_us_btn_container {
     margin-top: 15px;
     text-align: center;
 }
-.rate_us_button{
+
+.rate_us_button {
     width: 30%;
     font-size: var(--font-size-lg);
     font-family: var(--font-family);
@@ -315,4 +318,55 @@
     border: none;
     border-radius: var(--radius-sm);
 }
+
 /* End of added code */
+/* Print the existing invoice without duplicating billing calculations or markup. */
+.billDownloadBar {
+    display: flex;
+    justify-content: center;
+    padding: 0 12px 20px;
+}
+
+.billDownloadButton {
+    border: 0;
+    border-radius: 7px;
+    padding: 12px 20px;
+    font-weight: 700;
+    cursor: pointer;
+    width: min(300px, 100%);
+}
+
+@media print {
+    @page {
+        size: auto;
+        margin: 10mm;
+    }
+
+    /* CSS Modules requires a local class in every selector. */
+    .printableBill,
+    .printableBill * {
+        visibility: visible !important;
+    }
+
+    .printableBill {
+        position: absolute !important;
+        top: 0 !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 300px !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding-bottom: 8px !important;
+        border: 1px solid #333 !important;
+        color: #000 !important;
+        background: #fff !important;
+        break-inside: avoid;
+        box-shadow: none !important;
+    }
+
+    .billNoPrint,
+    .billDownloadBar,
+    .billPageNavigation {
+        display: none !important;
+    }
+}

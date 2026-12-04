@@ -1,3 +1,6 @@
+
+
+
 import React, { useEffect, useState, useRef } from "react";
 import "./waiterOrderTag.css";
 import httpClient from "../../../../http/http_client";
@@ -15,12 +18,7 @@ import {
   displayDateTime,
   slipDateTime,
 } from "../../services/orderService";
-import {
-  BsSortAlphaDownAlt,
-  BsSortAlphaDown,
-  BsSortNumericDownAlt,
-  BsSortNumericDown,
-} from "react-icons/bs";
+import * as SortIcons from "react-icons/bs";
 
 import {
   MdArrowDropDown,
@@ -29,18 +27,18 @@ import {
 } from "react-icons/md";
 
 import config from "../../../../config/config";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useApp } from "../../../../Context/AppContext";
 import PrintBill from "../../../Home/user_interface/components/PrintBill";
 import { PrintKot } from "../../../Home/user_interface/components/PrintKot";
 import DatePicker from "react-date-picker";
 import {
   AiFillCalendar,
-  AiFillEye,
   AiOutlineCalendar,
   AiOutlineClose,
   AiOutlineSortAscending,
 } from "react-icons/ai";
+import * as EyeIcons from "react-icons/ai";
 import Loader from "../../../../components/Loader/Loader";
 import NewOrderDesk from "../components/NewOrderDesk";
 import OrderForm from "../components/OrderForm";
@@ -48,6 +46,15 @@ import { useOrderState } from "../../usestate/orderState";
 import RecordPage from "../../../../components/RecordPage/RecordPage";
 import { saveAllOrderStatus } from "../../../Home/services/homeService";
 import { buildBulkUpdate, nextServiceStep } from "../../../Home/services/todayOrderRules";
+
+// Keep the existing icons, with a safe fallback for differing installed icon versions.
+const safeIcon = (Icon, label) => Icon || (({ color, style, ...props }) => <span {...props} style={{ ...style, color }} aria-label={label}>{label}</span>);
+const BsSortAlphaDown = safeIcon(SortIcons.BsSortAlphaDown, "A↓");
+const BsSortAlphaDownAlt = safeIcon(SortIcons.BsSortAlphaDownAlt, "Z↓");
+const BsSortNumericDown = safeIcon(SortIcons.BsSortNumericDown, "1↓");
+const BsSortNumericDownAlt = safeIcon(SortIcons.BsSortNumericDownAlt, "9↓");
+const AiFillEye = safeIcon(EyeIcons.AiFillEye, "View");
+const money = value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "0.00";
 
 function formatOrderTableLocation(value) {
   const raw = String(value ?? '').trim();
@@ -80,6 +87,11 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   const [activityError, setActivityError] = useState("");
   const latestOrders = useRef([]);
   const activityBusy = useRef(false);
+  const orderFetchBusy = useRef(false);
+  const orderFetchQueued = useRef(false);
+  const lastOrderFetchAt = useRef(0);
+  const localStatusRefreshUntil = useRef(0);
+  const lastVisibility = useRef(typeof document !== "undefined" ? document.visibilityState : "visible");
   const tenantActivityKey = () => `restroscans-item-seen:${getCurrentTenantName() || "default"}`;
   const seenItems = useRef(null);
   const readSeenItems = () => {
@@ -168,8 +180,8 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     setPaymentBusy(row.id);
     try {
       await activityRequest("post", { order_id: row.id, action });
-      await Promise.all([allOrders(), refreshActivity()]);
-      window.dispatchEvent(new Event("order-live"));
+      localStatusRefreshUntil.current = Date.now() + 2500;
+      await allOrders({ force: true });
     } catch (error) {
       window.alert(error?.response?.data?.error || error?.message || "Payment verification failed");
     } finally { setPaymentBusy(null); }
@@ -180,7 +192,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     const response = await axios({
       method, baseURL: config.staticBaseURL, url: "/api/v1/workforce/staff-operations/",
       headers: { Authorization: `Bearer ${session.token}`, "X-Tenant": session.tenant },
-      ...(method === "get" ? { params: { section: staffSection } } : { data: { section: staffSection, ...payload } }),
+      ...(method === "get" ? { params: { section: staffSection, ...(payload ? { criteria: JSON.stringify(payload) } : {}) } } : { data: { section: staffSection, ...payload } }),
     });
     return response.data;
   };
@@ -227,8 +239,10 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   } = useOrderState();
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [editingOrderId, setEditingOrderId] = useState(null);
+  const [complaintRequest, setComplaintRequest] = useState(null);
   const orderFormSectionRef = useRef(null);
 
   useEffect(() => {
@@ -242,9 +256,25 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   useEffect(() => {
     if (!isStaff || focusOrderId == null) return;
     setShowDesk(false);
+    setComplaintRequest(null);
     setEditingOrderId(focusOrderId);
     onFocusConsumed?.();
   }, [focusOrderId, isStaff, onFocusConsumed, setShowDesk]);
+
+  // Admin Dashboard passes the selected order's database ID in navigation state.
+  useEffect(() => {
+    const focusedId = location.state?.focusedOrderId;
+    if (isStaff || focusedId == null) return;
+    setShowDesk(false);
+    setComplaintRequest(null);
+    setEditingOrderId(focusedId);
+    const remainingState = { ...location.state };
+    delete remainingState.focusedOrderId;
+    navigate(location.pathname + location.search + location.hash, {
+      replace: true,
+      state: Object.keys(remainingState).length ? remainingState : null,
+    });
+  }, [isStaff, location, navigate, setShowDesk]);
 
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
 
@@ -260,13 +290,11 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
 
   useEffect(() => {
     getCountofOrder();
-    allOrders();
-
     getOrderItems();
   }, []);
 
   useEffect(() => {
-    allOrders();
+    allOrders({ force: true });
     localStorage.setItem("globalPageIndex", currentPage);
 
     setDateValidation(false);
@@ -299,6 +327,21 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     return null;
   };
 
+  const acknowledgeComplaint = async (order) => {
+    const ids = order.unread_complaint_ids || [];
+    if (!ids.length) return;
+    try {
+      await activityRequest("post", { action: "acknowledge_complaints", order_id: order.id, item_ids: ids });
+      const removeAcknowledged = rows => rows.map(row => String(row.id) === String(order.id)
+        ? { ...row, unread_complaint_ids: (row.unread_complaint_ids || []).filter(id => !ids.includes(id)) } : row);
+      latestOrders.current = removeAcknowledged(latestOrders.current);
+      setOrders(removeAcknowledged);
+      await allOrders({ force: true });
+    } catch (error) {
+      window.alert(error?.response?.data?.error || error.message || "Could not acknowledge complaint");
+    }
+  };
+
   const getCountofOrder = async () => {
     const tenant = getCurrentTenantName();
     if (isStaff) return;
@@ -309,80 +352,123 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     setOrderItems(response.order_item);
   };
 
-  const allOrders = async () => {
-    const tenant = getCurrentTenantName();
-    const paginationDetails = {
-      currentPage: currentPage,
-      listPerPage: listPerPage,
-    };
-    const filteringCriteria = {
-      paginationDetails: paginationDetails,
-      columnToSort: columnToSort,
-      columnSortingOrder: columnSortingOrder,
-      searchText: searchText.trim(),
-      ...(orderStatusFilter === "all" ? {} : { filters: { order_status: orderStatusFilter } }),
-    };
-
-    if (allDateFilter) {
-      let copyToDate = new Date(toDate);
-      copyToDate.setDate(copyToDate.getDate() + 1);
-
-      filteringCriteria["startDate"] = fromDate;
-      filteringCriteria["endDate"] = copyToDate;
-    }
-
-    if (isStaff) {
-      try {
-        const data = await staffApi("get");
-        let results = data.results || [];
-        if (searchText.trim()) {
-          const q = searchText.trim().toLowerCase();
-          results = results.filter(o => [o.order_id, o.table_number, o.order_status, o.payment_status].some(v => String(v || "").toLowerCase().includes(q)));
-        }
-        if (orderStatusFilter !== "all") results = results.filter(o => o.order_status === orderStatusFilter);
-        if (allDateFilter && fromDate && toDate) results = results.filter(o => {
-          const dt = new Date(o.date);
-          return dt >= new Date(fromDate) && dt <= new Date(new Date(toDate).setHours(23, 59, 59, 999));
-        });
-        results.sort((a, b) => {
-          const av = a[columnToSort], bv = b[columnToSort];
-          const c = typeof av === "number" && typeof bv === "number" ? av - bv : String(av ?? "").localeCompare(String(bv ?? ""), undefined, { numeric: true });
-          return columnSortingOrder === "ascending" ? c : -c;
-        });
-        setOrderCount(results.length);
-        const visibleRows = results.slice((currentPage - 1) * listPerPage, currentPage * listPerPage);
-        latestOrders.current = visibleRows;
-        setOrders(visibleRows);
-        setOrderItems(data.order_items || []);
-        setRestroDetail(data.restaurant || {});
-        setGstFsaai(data.settings || {});
-        setStaffError("");
-      } catch (err) {
-        setStaffError(err?.response?.data?.error || err.message || "Could not load orders");
-        setOrders([]); setOrderCount(0);
-      } finally { setIsLoader(false); }
+  const allOrders = async ({ force = false } = {}) => {
+    if (orderFetchBusy.current) {
+      if (force) orderFetchQueued.current = true;
       return;
     }
-    var response = await loadOrders(tenant, filteringCriteria);
-    setIsLoader(false);
-    latestOrders.current = response.orderList || [];
-    setOrders(response.orderList);
+    if (!force && Date.now() - lastOrderFetchAt.current < 1800) return;
+    orderFetchBusy.current = true;
+    lastOrderFetchAt.current = Date.now();
+    try {
+      const tenant = getCurrentTenantName();
+      const paginationDetails = {
+        currentPage: currentPage,
+        listPerPage: listPerPage,
+      };
+      const filteringCriteria = {
+        paginationDetails: paginationDetails,
+        columnToSort: columnToSort,
+        columnSortingOrder: columnSortingOrder,
+        searchText: searchText.trim(),
+        ...(orderStatusFilter === "all" ? {} : { filters: { order_status: orderStatusFilter } }),
+      };
 
-    setOrderCount(response.orderListCount);
+      if (allDateFilter) {
+        let copyToDate = new Date(toDate);
+        copyToDate.setDate(copyToDate.getDate() + 1);
+
+        filteringCriteria["startDate"] = fromDate;
+        filteringCriteria["endDate"] = copyToDate;
+      }
+
+      // SHARED_ORDERS_FRONTEND_V1: backend uses Admin's order listing rules.
+      if (isStaff) {
+        try {
+          const data = await staffApi("get", filteringCriteria);
+          const returnedRows = Array.isArray(data.results) ? data.results : [];
+          const pageSize = Math.max(1, Number(listPerPage) || 10);
+          const pageNumber = Math.max(1, Number(currentPage) || 1);
+          const totalCount = Number(data.orderListCount ?? data.totalCount ?? returnedRows.length);
+          // Compatible with both paginated and legacy full-list staff responses.
+          // A full-list response must be sliced locally; already paginated responses must not.
+          const visibleRows = returnedRows.length > pageSize
+            ? returnedRows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+            : returnedRows;
+          setOrderCount(Number.isFinite(totalCount) ? totalCount : returnedRows.length);
+          // Staff list already includes the items for the current page.
+          const complaintCounts = new Map();
+          for (const item of (data.order_items || [])) {
+            if (!String(item.customer_complaint || "").trim()) continue;
+            const key = String(item.order_id_id);
+            complaintCounts.set(key, (complaintCounts.get(key) || 0) + 1);
+          }
+          const rowsWithComplaints = visibleRows.map(row => ({
+            ...row,
+            complaint_count: Math.max(Number(row.complaint_count) || 0, complaintCounts.get(String(row.id)) || 0),
+          }));
+          latestOrders.current = rowsWithComplaints;
+          setOrders(rowsWithComplaints);
+          void refreshActivity();
+          setOrderItems(data.order_items || []);
+          setRestroDetail(data.restaurant || {});
+          setGstFsaai(data.settings || {});
+          setStaffError("");
+        } catch (err) {
+          setStaffError(err?.response?.data?.error || err.message || "Could not load orders");
+          setOrders([]); setOrderCount(0);
+        } finally { setIsLoader(false); }
+        return;
+      }
+      var response = await loadOrders(tenant, filteringCriteria);
+      setIsLoader(false);
+      latestOrders.current = response.orderList || [];
+      setOrders(response.orderList);
+      void refreshActivity();
+
+      setOrderCount(response.orderListCount);
+    } finally {
+      orderFetchBusy.current = false;
+      if (orderFetchQueued.current) {
+        orderFetchQueued.current = false;
+        // Only one trailing refresh if a local mutation occurred during an in-flight request.
+        queueMicrotask(() => liveOrdersRef.current?.({ force: true }));
+      }
+    }
   };
+  // Use the latest filter/page state for SSE refreshes. A locally saved status
+  // already triggers its own list fetch; ignore the corresponding SSE echo.
+  const liveOrdersRef = useRef(null);
+  liveOrdersRef.current = allOrders;
   useEffect(() => {
-    const onLive = () => allOrders();
+    let pending = null;
+    let complaintPending = false;
+    const onLive = (event) => {
+      const complaint = event.detail?.event_type === "OrderModified" && /^(Customer complaint on order |Complaint acknowledged on order )/.test(String(event.detail?.summary || ""));
+      if (complaint) complaintPending = true;
+      if (!complaintPending && Date.now() < localStatusRefreshUntil.current) return;
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => {
+        pending = null;
+        const force = complaintPending;
+        complaintPending = false;
+        if (force || Date.now() >= localStatusRefreshUntil.current) liveOrdersRef.current?.({ force });
+      }, 650);
+    };
     window.addEventListener('order-live', onLive);
-    return () => window.removeEventListener('order-live', onLive);
+    return () => { clearTimeout(pending); window.removeEventListener('order-live', onLive); };
   }, []);
   useEffect(() => {
-    const refresh = () => { allOrders(); refreshActivity(); };
-    const timer = window.setInterval(refresh, 4000);
-    const onFocus = () => refresh();
-    window.addEventListener("focus", onFocus);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, [currentPage, listPerPage, searchText, orderStatusFilter, columnToSort, columnSortingOrder, allDateFilter, fromDate, toDate]);
-  useEffect(() => { refreshActivity(); }, [orders]);
+    const onVisibility = () => {
+      const now = document.visibilityState;
+      if (lastVisibility.current === "hidden" && now === "visible") {
+        liveOrdersRef.current?.();
+      }
+      lastVisibility.current = now;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const getOrderItems = async () => {
     const tenant = getCurrentTenantName();
   };
@@ -403,16 +489,26 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   const advanceOrder = async (orderDetail) => {
     const step = nextServiceStep(orderDetail);
     if (!step) return;
+    localStatusRefreshUntil.current = Date.now() + 2500;
     if (isStaff) {
       const action = orderDetail.order_status === "Placed" ? "confirm"
         : orderDetail.order_status === "Confirm" ? "cooked" : "serve";
-      try { await staffApi("post", { action, order_id: orderDetail.id }); await allOrders(); }
-      catch (err) { setStaffError(err?.response?.data?.error || err.message || "Order update failed"); }
+      try { await staffApi("post", { action, order_id: orderDetail.id }); await allOrders({ force: true }); }
+      catch (err) {
+        localStatusRefreshUntil.current = 0;
+        setStaffError(err?.response?.data?.error || err.message || "Order update failed");
+      }
       return;
     }
-    const tenant = getCurrentTenantName();
-    const result = await saveAllOrderStatus(tenant, buildBulkUpdate([orderDetail], step.change));
-    if (result && result.success) allOrders();
+    try {
+      const tenant = getCurrentTenantName();
+      const result = await saveAllOrderStatus(tenant, buildBulkUpdate([orderDetail], step.change));
+      if (result && result.success) await allOrders({ force: true });
+      else localStatusRefreshUntil.current = 0;
+    } catch (err) {
+      localStatusRefreshUntil.current = 0;
+      throw err;
+    }
   };
 
   const sortOrderId = (columnName) => {
@@ -461,8 +557,10 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     setFromDate(null);
     setToDate(null);
 
-    document.getElementById("fromDate").value = "";
-    document.getElementById("toDate").value = "";
+    const fromInput = document.getElementById("fromDate");
+    if (fromInput) fromInput.value = "";
+    const toInput = document.getElementById("toDate");
+    if (toInput) toInput.value = "";
     setAllDateFilter(false);
     handlePageChange(1);
     setAllowFilter(!allowFilter);
@@ -471,6 +569,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   const closeOrderForm = () => {
     setShowDesk(false);
     setEditingOrderId(null);
+    setComplaintRequest(null);
   };
 
   return (
@@ -491,6 +590,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
           key={editingOrderId}
           embedded
           recordId={editingOrderId}
+          complaintRequest={complaintRequest}
           staffMode={isStaff}
           onSaved={() => { closeOrderForm(); allOrders(); }}
           onClose={closeOrderForm}
@@ -853,6 +953,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                               style={{ fontSize: 15, color: "rgb(24, 94, 224)" }}
                               onClick={() => {
                                 setShowDesk(false);
+                                setComplaintRequest(null);
                                 setEditingOrderId(orderDetail.id);
                               }}
                             />
@@ -888,7 +989,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                             <span className="rsOrderTableLocation" title={formatOrderTableLocation(orderDetail.table_number)}>
                               {formatOrderTableLocation(orderDetail.table_number)}
                             </span>
-                            {!isStaff && ['Waiter', 'Admin', 'Customer'].includes(orderDetail.order_created_by) && (
+                            {['Waiter', 'Admin', 'Customer'].includes(orderDetail.order_created_by) && (
                               <span
                                 className="rsWaiterOrderTag"
                                 title={orderDetail.order_created_by === 'Waiter'
@@ -915,6 +1016,18 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                               </button>
                             ) : null}
                             {orderDetail.order_status}
+                            {(orderDetail.unread_complaint_ids || []).length > 0 && (
+                              <button type="button" title="View customer complaints"
+                                onClick={() => {
+                                  setShowDesk(false);
+                                  acknowledgeComplaint(orderDetail);
+                                  setComplaintRequest({ orderId: orderDetail.id });
+                                  setEditingOrderId(orderDetail.id);
+                                }}
+                                style={{ border: "1px solid #b91c1c", borderRadius: 5, background: "#dc2626", color: "white", padding: "7px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                                Complaint ({(orderDetail.unread_complaint_ids || []).length})
+                              </button>
+                            )}
                             {activity[String(orderDetail.id)]?.items_added && (
                               <button type="button" title="New items added - click to acknowledge"
                                 onClick={() => acknowledgeItems(orderDetail.id)}
@@ -942,22 +1055,22 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                           <div
                             className={`${style.subtotalColumn} ${style.commonColumnData} `}
                           >
-                            {(orderDetail.sub_total).toFixed(2)}
+                            {money(orderDetail.sub_total)}
                           </div>
                           <div
                             className={`${style.cgstColumn} ${style.commonColumnData} `}
                           >
-                            {(orderDetail.cgst).toFixed(2)}
+                            {money(orderDetail.cgst)}
                           </div>
                           <div
                             className={`${style.sgstColumn} ${style.commonColumnData} `}
                           >
-                            {(orderDetail.sgst).toFixed(2)}
+                            {money(orderDetail.sgst)}
                           </div>
                           <div
                             className={`${style.finalRupees} ${style.commonColumnData} `}
                           >
-                            {(orderDetail.final_amount).toFixed(2)}
+                            {money(orderDetail.final_amount)}
                           </div>
                           <div
                             className={`${style.dateColumn} ${style.commonColumnData} `}

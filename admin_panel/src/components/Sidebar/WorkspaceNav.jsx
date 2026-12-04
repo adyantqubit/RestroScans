@@ -35,10 +35,11 @@ const groups = [
     label: 'Money', links: [
       ['Revenue', '/Revenue', 'report', FiDollarSign],
       ['Expenses', '/Expenses', 'expense', FiCreditCard],
+      ['Cash Handover', '/CashHandover', 'cash_handover', FiDollarSign],
       ['Reports', '/Reports', 'report', FiBarChart2],
     ]
   },
-  { label: 'Staff', links: [['Staff & Payroll', '/Workforce', 'staff', FiUsers]] },
+  { label: 'Staff', links: [['Staff & Payroll', '/Workforce', 'staff', FiUsers], ['Announcements', '/BulkMessaging', 'bulk_messaging', FiBookOpen]] },
   {
     label: 'Restaurant', links: [
       ['Settings', '/SettingForm', 'admin', FiSettings],

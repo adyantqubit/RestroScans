@@ -59,15 +59,20 @@ const Billing = () => {
         return billSubtotal(billingData.items)
     }
 
+    const saveBillAsPdf = () => {
+        if (!billingData) return;
+        window.print();
+    };
+
     return (
         <div style={{ background: colors.backgroundTheme, minHeight: "100vh", paddingBottom: "85px" }}>
-            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderBottom: `1px solid ${colors.subHeadingColor}`, background: colors.backgroundTheme }}>
+            <header className={style.billPageNavigation} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderBottom: `1px solid ${colors.subHeadingColor}`, background: colors.backgroundTheme }}>
                 <button type="button" onClick={() => navigate("/menu-item", { replace: true })} style={{ background: colors.bannerColor, color: colors.backgroundTheme, border: "none", borderRadius: 7, padding: "10px 14px", fontWeight: 700, cursor: "pointer" }}>
                     ← Back to Menu
                 </button>
                 <strong style={{ color: colors.headingColor, fontSize: 14, textAlign: "right" }}>{restaurant_name}</strong>
             </header>
-            {billingData ? <div className={style.billingContainer} style={{ background: colors.backgroundTheme, border: `1px solid ${colors.subHeadingColor}` }}>
+            {billingData ? <div className={`${style.billingContainer} ${style.printableBill}`} style={{ background: colors.backgroundTheme, border: `1px solid ${colors.subHeadingColor}` }}>
                 <div className={style.inLineContainer} >
                     <div className={style.Hotellabel} style={{ textAlign: "center" }}>{restaurant_name.toUpperCase()}</div>
                 </div>
@@ -207,13 +212,21 @@ const Billing = () => {
                 <div className={style.breakLine} />
                 <div className={style.calculationLine}><div className={style.calculationLabel}>******** THANK YOU VISIT AGAIN *********</div></div>
 
-                {hasFeature(subscribePlan, "rating") ? <div className={style.rate_us_container}>
+                {hasFeature(subscribePlan, "rating") ? <div className={`${style.rate_us_container} ${style.billNoPrint}`}>
                     <div className={style.rate_us_btn_container}>
                         <button className={style.rate_us_button} style={{ background: colors.bannerColor, color: colors.backgroundTheme }} onClick={(e) => navigate("/rating-review")}>Rate us</button>
                     </div>
                 </div> : null}
             </div> : null}
-            <footer style={{ position: "fixed", bottom: 0, left: 0, right: 0, padding: "12px 16px", background: colors.backgroundTheme, borderTop: `1px solid ${colors.subHeadingColor}`, display: "flex", justifyContent: "center", zIndex: 10 }}>
+            {billingData && (
+                <div className={style.billDownloadBar}>
+                    <button type="button" onClick={saveBillAsPdf} className={style.billDownloadButton}
+                        style={{ background: colors.bannerColor, color: colors.backgroundTheme }}>
+                        Download Bill (PDF)
+                    </button>
+                </div>
+            )}
+            <footer className={style.billPageNavigation} style={{ position: "fixed", bottom: 0, left: 0, right: 0, padding: "12px 16px", background: colors.backgroundTheme, borderTop: `1px solid ${colors.subHeadingColor}`, display: "flex", justifyContent: "center", zIndex: 10 }}>
                 <button type="button" onClick={() => navigate("/menu-item", { replace: true })} style={{ background: colors.bannerColor, color: colors.backgroundTheme, border: "none", borderRadius: 7, padding: "10px 28px", fontWeight: 700, cursor: "pointer" }}>
                     ← Back to Menu
                 </button>

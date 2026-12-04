@@ -31,6 +31,9 @@ export default function SettingForm() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const showWhatsapp = hasFeature('whatsapp');
+  const showPayment = hasFeature('payment');
+  const showAttendance = hasFeature('staff');
+  const showRatings = hasFeature('rating');
 
   useEffect(() => {
     enableHeader();
@@ -51,6 +54,8 @@ export default function SettingForm() {
   }, []);
 
   useEffect(() => {
+    if (!showPayment || activeTab !== 'payment') return;
+    setUpiLoading(true);
     getRestaurantUPISettings().then((response) => {
       setUpiForm({
         upi_id: response.upi_id || '',
@@ -60,7 +65,7 @@ export default function SettingForm() {
     }).catch((err) => {
       setUpiError(err.userMessage || err.response?.data?.error || 'Unable to load UPI settings.');
     }).finally(() => setUpiLoading(false));
-  }, []);
+  }, [showPayment, activeTab]);
 
   async function saveUpi(event) {
     event.preventDefault();
@@ -198,7 +203,7 @@ export default function SettingForm() {
           <span>Restaurant Settings</span>
         </button>
 
-        <button
+        {showPayment && <button
           type="button"
           className={`restro-settings-tab ${activeTab === 'payment' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('payment')}
@@ -206,8 +211,8 @@ export default function SettingForm() {
         >
           <CreditCard size={18} strokeWidth={2} />
           <span>Payment Settings</span>
-        </button>
-        <button
+        </button>}
+        {showAttendance && <button
           type="button"
           className={`restro-settings-tab ${activeTab === 'attendance' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('attendance')}
@@ -215,8 +220,8 @@ export default function SettingForm() {
         >
           <CalendarCheck size={18} strokeWidth={2} />
           <span>Attendance Settings</span>
-        </button>
-        <button
+        </button>}
+        {showRatings && <button
           type="button"
           className={`restro-settings-tab ${activeTab === 'ratings' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('ratings')}
@@ -224,10 +229,10 @@ export default function SettingForm() {
         >
           <Star size={18} strokeWidth={2} />
           <span>Item Rating Settings</span>
-        </button>
+        </button>}
       </div>
 
-      {activeTab === 'ratings' ? (
+      {showRatings && activeTab === 'ratings' ? (
         <>
           <div className="page-header">
             <div className="page-header__title-wrap">
@@ -261,9 +266,9 @@ export default function SettingForm() {
             </form>
           </section>
         </>
-      ) : activeTab === 'attendance' ? (
+      ) : showAttendance && activeTab === 'attendance' ? (
         <AttendanceSettings />
-      ) : activeTab === 'payment' ? (
+      ) : showPayment && activeTab === 'payment' ? (
         <>
           <div className="page-header">
             <div className="page-header__title-wrap">

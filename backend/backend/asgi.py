@@ -18,3 +18,13 @@ try:
     })
 except Exception:
     application = django_asgi
+
+# Serve SSE outside Django's synchronous StreamingHttpResponse so it never
+# consumes a Django thread while waiting for Redis messages.
+from backend.order_sse_asgi import order_sse_asgi
+_django_application = application
+
+async def application(scope, receive, send):
+    if scope['type'] == 'http' and scope.get('path', '').rstrip('/') == '/api/v1/order-events/stream':
+        return await order_sse_asgi(scope, receive, send)
+    return await _django_application(scope, receive, send)

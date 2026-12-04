@@ -50,8 +50,14 @@ class WsTicketAPI(APIView):
 
     def post(self, request, tenant):
         order_id = str(request.data.get('order_id') or '').strip()
+        if request.data.get('catalog_only') is True:
+            return api_response(True, '', {'ticket': issue_ws_ticket(request.tenant.schema_name, '__public_catalog__')})
+        if order_id == '__public_catalog__':
+            return api_response(False, 'Invalid order.', status_code=400)
         if order_id:
-            order = Order.objects.select_related('customer_id').get(order_id=order_id)
+            order = Order.objects.select_related('customer_id').filter(order_id=order_id).first()
+            if order is None:
+                return api_response(False, 'Order not found.', status_code=404)
             ensure_order_access(request, tenant, order)
         elif staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name) is None:
             return api_response(False, 'Sign in required.', status_code=401)

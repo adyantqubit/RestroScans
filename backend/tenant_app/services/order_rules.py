@@ -182,7 +182,7 @@ def before_order_item_save(item):
     OrderItem = _model('OrderItem')
     previous = None
     if item.pk is not None:
-        previous = OrderItem.objects.filter(pk=item.pk).values('item_status', 'price').first()
+        previous = OrderItem.objects.filter(pk=item.pk).values('item_status', 'price', 'quantity', 'serving_size', 'item_id_id', 'complaint_adjustment_amount').first()
 
     if item.item_status == 'Confirm' and not item.kot_print_status:
         item.kot_print_status = True
@@ -193,7 +193,11 @@ def before_order_item_save(item):
             order.order_status = 'Confirm'
             order.save()
 
-    if item.item_id_id is not None:
+    if previous and previous['complaint_adjustment_amount'] > 0:
+        if any(previous[key] != getattr(item, key) for key in ('quantity', 'serving_size', 'item_id_id')):
+            raise ValidationError('Remove the complaint adjustment before editing this item.')
+        item.price = previous['price']
+    elif item.item_id_id is not None:
         item.price = line_price(
             unit_price(item.item_id, item.serving_size),
             item.quantity,

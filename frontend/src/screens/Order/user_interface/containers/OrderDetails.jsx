@@ -1,5 +1,5 @@
-import { React, useContext, useEffect, useState } from "react";
-import { notification, message, Popconfirm } from "antd";
+import React, { useContext, useEffect, useState } from "react";
+import { notification, message, Modal, Input } from "antd";
 
 import { useNavigate } from "react-router-dom";
 import "../style/OrderDetails.css";
@@ -18,7 +18,12 @@ import Spinner from "../../../../components/Spinner/Spinner";
 import SocialLinks from "../../../Footer/user_interface/components/SocialLinks";
 import { useOrderDetailsState } from "../../usestate/orderDetailsState";
 
+import { submitItemComplaint } from "../../api/orderApi";
+
 export default function OrderDetails() {
+  const [complaintItem, setComplaintItem] = useState(null);
+  const [complaintText, setComplaintText] = useState("");
+  const [complaintBusy, setComplaintBusy] = useState(false);
   const [api, contextHolder] = notification.useNotification();
   const [liveStatus, setLiveStatus] = useState(null);
   const [goldPoints, setGoldPoints] = useState(null);
@@ -30,20 +35,21 @@ export default function OrderDetails() {
     setCart,
     rupee_sign,
     setOrderItem,
-    orderItems,
+    orderItems: contextItems,
     setOrders,
-    orders,
+    orders: contextOrder,
   } = useContext(GlobalContext);
 
+  const orders = contextOrder?.order_id ? contextOrder : (secureLocalStorage.getItem("order") || {});
+  const orderItems = Array.isArray(contextItems) ? contextItems.filter(Boolean) : [];
+  const money = value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "0.00";
   var i = 1;
 
   var backgroundColor = 1;
 
   var { isLoading, setLoading } = useOrderDetailsState();
 
-  useEffect(() => {
-    getOrderItemsAndOrder();
-  }, []);
+
 
   var orderItem = secureLocalStorage.getItem("orderItem");
   var invoiceDetail = secureLocalStorage.getItem("invoice_detail");
@@ -64,10 +70,12 @@ export default function OrderDetails() {
           setLiveStatus(result.order.order_status);
           // Keep the shared order context in sync so payment actions appear
           // immediately when the restaurant marks the order Served.
-          setOrders((current) => {
-            if (!current || current.order_id !== orderId || current.order_status === result.order.order_status) return current;
-            return { ...current, order_status: result.order.order_status };
-          });
+          if (Array.isArray(result.orderItem)) {
+            secureLocalStorage.setItem("order", result.order);
+            secureLocalStorage.setItem("orderItem", result.orderItem);
+            setOrders(result.order);
+            setOrderItem(result.orderItem);
+          }
           setTrackingError(false);
         } else {
           setTrackingError(true);
@@ -78,30 +86,55 @@ export default function OrderDetails() {
     };
     refreshStatus();
     getManualPaymentApi(orderId).then((data) => setGoldPoints(data?.loyalty_enabled ? data.loyalty_points : null)).catch(() => { });
-    const interval = window.setInterval(refreshStatus, 3000);
+    // The shared customer SSE connection in App.js triggers status updates.
+    // A slow fallback handles temporary SSE disconnects without 3-second polling.
+    const interval = window.setInterval(refreshStatus, 60000);
+    const onEvent = (event) => {
+      if (String(event.detail?.order_id || "") === String(orderId)) refreshStatus();
+    };
     const onFocus = () => refreshStatus();
+    window.addEventListener("restro-order-sse", onEvent);
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       window.clearInterval(interval);
+      window.removeEventListener("restro-order-sse", onEvent);
       window.removeEventListener("focus", onFocus);
     };
   }, [orders?.order_id]);
 
   const getOrderItemsAndOrder = async () => {
-    var tenantName = localStorage.getItem("tenantName")
-    const data = {
-      order: orders.order_id,
-    };
-    const response = await getOrderItemsAndOrderAPI(data, tenantName);
-    if (response && response.order) {
-      setLoading(true);
-      setLiveStatus(response.order.order_status);
+    const orderId = orders?.order_id;
+    if (!orderId) return;
+    setLoading(true);
+    try {
+      const response = await getOrderItemsAndOrderAPI({ order: orderId }, localStorage.getItem("tenantName"));
+      if (!response?.order || !Array.isArray(response.orderItem)) return;
       secureLocalStorage.setItem("order", response.order);
       secureLocalStorage.setItem("orderItem", response.orderItem);
       setOrderItem(response.orderItem);
-      setOrders(calculateOrderTotals(response.order, response.orderItem, settingData?.cgst, settingData?.sgst));
+      setOrders(response.order);
+      setLiveStatus(response.order.order_status);
+    } catch (error) {
+      console.error("Unable to load order", error);
+    } finally {
       setLoading(false);
+    }
+  };
+
+  const sendComplaint = async () => {
+    if (!complaintItem || !complaintText.trim() || complaintBusy) return;
+    setComplaintBusy(true);
+    try {
+      const result = await submitItemComplaint({ order_id: orders.order_id, item_id: complaintItem.id, complaint: complaintText.trim() });
+      setOrderItem(current => (Array.isArray(current) ? current : []).map(line => line.id === complaintItem.id ? { ...line, ...result } : line));
+      setComplaintItem(null);
+      setComplaintText("");
+      message.success("Complaint submitted to the restaurant.");
+    } catch (error) {
+      message.error(error.userMessage || "Unable to submit complaint.");
+    } finally {
+      setComplaintBusy(false);
     }
   };
 
@@ -112,13 +145,13 @@ export default function OrderDetails() {
   }
 
   function increamentQuantiy(items) {
-    const next = changeOrderItemQuantity(orderItems, orders, items, 1, settingData.cgst, settingData.sgst);
+    const next = changeOrderItemQuantity(orderItems, orders, items, 1, settingData?.cgst, settingData?.sgst);
     setOrderItem([...next.orderItems]);
     setOrders({ ...next.orders });
   }
 
   function decreamentQuantiy(items) {
-    const next = changeOrderItemQuantity(orderItems, orders, items, -1, settingData.cgst, settingData.sgst);
+    const next = changeOrderItemQuantity(orderItems, orders, items, -1, settingData?.cgst, settingData?.sgst);
     if (next.blocked) {
       message.warning({
         content: "Quantity can't be less than 1",
@@ -162,6 +195,7 @@ export default function OrderDetails() {
     });
   };
   const handleRemove = async (id) => {
+    if ((liveStatus || orders?.order_status) !== "Placed") return;
     setLoading(true);
     var tenantName = localStorage.getItem("tenantName");
     const data = {
@@ -175,7 +209,7 @@ export default function OrderDetails() {
     }
 
     const response = await deleteOrderItems(tenantName, data);
-    if (response.orderItem) {
+    if (response?.orderItem) {
       secureLocalStorage.removeItem("orderItem");
       secureLocalStorage.removeItem("order");
       secureLocalStorage.setItem("orderItem", response.orderItem);
@@ -205,6 +239,10 @@ export default function OrderDetails() {
         },
       });
     }
+    else {
+      message.error("This item cannot be removed. The restaurant may have accepted the order.");
+    }
+    setLoading(false);
     getOrderItemsAndOrder();
   };
 
@@ -214,7 +252,7 @@ export default function OrderDetails() {
       order_id: orders.order_id,
     };
     const response = await CheckOrderConfirmAPI(order, tenantName);
-    if (response.order) {
+    if (response?.order) {
       navigate("/invoice");
     }
     else {
@@ -237,8 +275,19 @@ export default function OrderDetails() {
     return extractOrderDateTime(format);
   }
 
+  if (!orders?.order_id) return <div role="status" style={{ padding: 20 }}>No active order. Please return to the menu.</div>;
+
   return (
     <>
+      <Modal title={complaintItem?.customer_complaint ? "Your complaint" : "Raise complaint"}
+        open={Boolean(complaintItem)} onCancel={() => { if (!complaintBusy) setComplaintItem(null); }}
+        onOk={sendComplaint} okText="Submit complaint" confirmLoading={complaintBusy}
+        footer={complaintItem?.customer_complaint ? null : undefined}
+        okButtonProps={{ disabled: !complaintText.trim() }}>
+        <p>{complaintItem?.item} ({complaintItem?.serving_size})</p>
+        <Input.TextArea rows={4} maxLength={500} showCount value={complaintText}
+          readOnly={Boolean(complaintItem?.customer_complaint)} onChange={e => setComplaintText(e.target.value)} placeholder="Describe the issue with this item" />
+      </Modal>
       {isLoading ? (
         <Spinner />
       ) : (
@@ -256,7 +305,7 @@ export default function OrderDetails() {
 
             <section className="rs-live-tracking" aria-label="Live order tracking">
               <div className="rs-live-tracking-head">
-                <div><strong>Live Order Status</strong><small>Updates automatically every 5 seconds</small></div>
+                <div><strong>Live Order Status</strong><small>Updates automatically</small></div>
                 {goldPoints !== null && <span style={{ marginRight: 8, padding: "6px 10px", background: "#fff5d6", color: "#8a6000", borderRadius: 20, fontWeight: 700 }}>🪙 Loyalty Point {goldPoints}</span>}
                 <span className="rs-live-status">{liveStatus === "Confirm" ? "Accepted" : liveStatus === "Cooked" ? "Ready to Serve" : (liveStatus || orders?.order_status || "Placed")}</span>
               </div>
@@ -322,7 +371,7 @@ export default function OrderDetails() {
                   </span>
                   <span className="invoice_details_colon">: </span>
                   <span className="invoice_details_value">
-                    {customerDetail.contact_number}
+                    {customerDetail?.contact_number || "—"}
                   </span>
                 </div>
                 <div className="invoice_details_1">
@@ -398,12 +447,29 @@ export default function OrderDetails() {
 
                             <div className="invoice_total_price_container">
                               <span className="invoice_total_rating_sub_heading">
-                                {rupee_sign} {items.price.toFixed(2)}
+                                {rupee_sign} {money(items.price)}
+                                {Number(items.complaint_adjustment_amount || 0) > 0 && <small style={{ display: "block" }}>Complaint adjustment: −₹{Number(items.complaint_adjustment_amount).toFixed(2)}</small>}
                               </span>
                             </div>
 
                             <div className="invoice_action_container">
-                              <span aria-label="Order item locked" style={{ color: "#89939e" }}>—</span>
+                              {(liveStatus || orders?.order_status) === "Placed" && items.item_status !== "Cancelled" ? (
+                                <button type="button" disabled={isLoading} aria-label={`Remove ${items.item}`}
+                                  onClick={() => {
+                                    if (window.confirm(`Remove ${items.item} from this order?\nThis is allowed only before the restaurant accepts the order.`)) {
+                                      handleRemove(items.id);
+                                    }
+                                  }}
+                                  style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #efb3b3", borderRadius: 5, padding: "3px 6px", minHeight: 23, background: "#fff8f8", color: "#b91c1c", cursor: isLoading ? "not-allowed" : "pointer", fontSize: 11, lineHeight: "15px", fontWeight: 600, whiteSpace: "nowrap" }}>
+                                  Remove
+                                </button>
+                              ) : (
+                                (liveStatus || orders?.order_status) === "Served" && items.item_status === "Confirm" ? (
+                                  <button type="button" className="rs-complaint-action" onClick={() => { setComplaintItem(items); setComplaintText(items.customer_complaint || ""); }}>
+                                    {items.customer_complaint ? "View" : "Complaint"}
+                                  </button>
+                                ) : <span aria-label="Order item locked" style={{ color: "#89939e" }}>—</span>
+                              )}
                             </div>
                           </div>
 
@@ -426,7 +492,7 @@ export default function OrderDetails() {
                           </div>
                           <div className="order-calculation-text">
                             {rupee_sign}
-                            {orders.sub_total.toFixed(2)}
+                            {money(orders.sub_total)}
                           </div>
                         </div>
                         <div className="order-calculation-line">
@@ -436,7 +502,7 @@ export default function OrderDetails() {
                           </div>
                           <div className="order-calculation-text">
                             {rupee_sign}
-                            {orders.discount_rupees.toFixed(2)}
+                            {money(orders.discount_rupees)}
                           </div>
                         </div>
                         {orders.loyality_point_price > 0 ? (
@@ -448,7 +514,7 @@ export default function OrderDetails() {
                               </div>{" "}
                               <div className="order-calculation-text">
                                 {rupee_sign}
-                                {orders.loyality_point_price.toFixed(2)}
+                                {money(orders.loyality_point_price)}
                               </div>
                             </div>
                           </>) : null}
@@ -466,7 +532,7 @@ export default function OrderDetails() {
                               style={{ fontWeight: 600 }}
                             >
                               {rupee_sign}
-                              {orders.total.toFixed(2)}
+                              {money(orders.total)}
                             </div>
                           </div>
                         ) : null}
@@ -485,7 +551,7 @@ export default function OrderDetails() {
                             </div>{" "}
                             <div className="order-calculation-text">
                               {rupee_sign}
-                              {orders.cgst.toFixed(2)}
+                              {money(orders.cgst)}
                             </div>
                           </div>
                         ) : null}
@@ -504,7 +570,7 @@ export default function OrderDetails() {
                             </div>{" "}
                             <div className="order-calculation-text">
                               {rupee_sign}
-                              {orders.sgst.toFixed(2)}
+                              {money(orders.sgst)}
                             </div>
                           </div>
                         ) : null}
@@ -526,7 +592,9 @@ export default function OrderDetails() {
                             style={{ fontWeight: 600 }}
                           >
                             {rupee_sign}
-                            {orders.final_amount.toFixed(2)}
+                            {orders?.final_amount != null && Number.isFinite(Number(orders.final_amount))
+                              ? Number(orders.final_amount).toFixed(2)
+                              : "—"}
                           </div>
                         </div>
                       </>
@@ -541,7 +609,7 @@ export default function OrderDetails() {
                               </div>{" "}
                               <div className="order-calculation-text">
                                 {rupee_sign}
-                                {orders.sub_total.toFixed(2)}
+                                {money(orders.sub_total)}
                               </div>
                             </div>
 
@@ -554,7 +622,7 @@ export default function OrderDetails() {
                                   </div>{" "}
                                   <div className="order-calculation-text">
                                     {rupee_sign}
-                                    {orders.loyality_point_price.toFixed(2)}
+                                    {money(orders.loyality_point_price)}
                                   </div>
                                 </div>
 
@@ -566,7 +634,7 @@ export default function OrderDetails() {
                                     </div>{" "}
                                     <div className="order-calculation-text">
                                       {rupee_sign}
-                                      {orders.total.toFixed(2)}
+                                      {money(orders.total)}
                                     </div>
                                   </div>
                                   : null}
@@ -600,7 +668,7 @@ export default function OrderDetails() {
                             </div>{" "}
                             <div className="order-calculation-text">
                               {rupee_sign}
-                              {orders.cgst.toFixed(2)}
+                              {money(orders.cgst)}
                             </div>
                           </div>
                         ) : null}
@@ -630,7 +698,7 @@ export default function OrderDetails() {
                             </div>{" "}
                             <div className="order-calculation-text">
                               {rupee_sign}
-                              {orders.sgst.toFixed(2)}
+                              {money(orders.sgst)}
                             </div>
                           </div>
                         ) : null}
@@ -652,7 +720,7 @@ export default function OrderDetails() {
                             style={{ fontWeight: 600 }}
                           >
                             {rupee_sign}
-                            {orders.final_amount.toFixed(2)}
+                            {money(orders.final_amount)}
                           </div>
                         </div>
                       </>

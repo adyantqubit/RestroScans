@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
+import axios from 'axios';
 import API from '../http/http_client';
-import { webSocketUrl } from '../config/config';
+import config from '../config/config';
 
 const STORE = 'orderNotices';
 const ORDER_SCREENS = [
@@ -51,68 +52,177 @@ function tenantName() {
   }
 }
 
-/** One restaurant socket while staff are signed in. A slow poll runs only while the socket is down. */
+/** One SSE connection per authenticated admin; no historical replay or hot polling. */
 export function useOrderLive(enabled) {
   useEffect(() => {
     if (!enabled) return undefined;
-    let after = 0;
-    let primed = false;
-    let connected = false;
-    let closed = false;
-    let socket;
-    let retry;
-
-    const apply = (event) => {
-      if (!event || !event.id || event.id <= after) return;
-      after = event.id;
-      if (!primed) return;
-      window.dispatchEvent(new CustomEvent('order-live', { detail: event }));
-      remember(event);
-    };
-
-    const pull = async () => {
+    let stopped = false;
+    let stream = null;
+    let reconnect = null;
+    let refreshTimer = null;
+    let attempts = 0;
+    let lastId = 0;
+    let ticketInFlight = false;
+    const connect = async () => {
+      if (stopped || ticketInFlight || stream) return;
+      ticketInFlight = true;
       try {
-        const response = await API.get(`/api/v1/order-events/?after=${after}`);
-        const events = response.data && response.data.data ? response.data.data.events : [];
-        events.forEach(apply);
-        primed = true;
+        const response = await API.post('/api/v1/staff-live-ticket/', {}, { timeout: 10000 });
+        if (stopped) return;
+        const ticket = response?.data?.data?.ticket;
+        if (!ticket) throw new Error('Missing SSE ticket');
+        const url = `${config.apiBaseURL}/order-events/stream/?${new URLSearchParams({ ticket })}`;
+        const source = new EventSource(url);
+        stream = source;
+        source.onopen = () => { attempts = 0; window.dispatchEvent(new Event('restro-announcements-updated')); };
+        source.addEventListener('staff-announcement-change', () => window.dispatchEvent(new Event('restro-announcements-updated')));
+        source.addEventListener('order-change', (message) => {
+          if (stopped) return;
+          let payload;
+          try { payload = JSON.parse(message.data); } catch (err) { return; }
+          const id = Number(payload.event_id || 0);
+          if (id && id <= lastId) return;
+          if (id) lastId = id;
+          const event = { ...payload, id: id || Date.now() };
+          window.dispatchEvent(new CustomEvent('order-live', { detail: event }));
+          remember(event);
+        });
+        source.addEventListener('reservation-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-reservation-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        source.addEventListener('table-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-table-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        source.addEventListener('cash-handover-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-cash-handover-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        source.addEventListener('catalog-availability', (message) => {
+          if (stopped) return;
+          try {
+            const event = JSON.parse(message.data);
+            window.dispatchEvent(new CustomEvent('restro-availability-updated', { detail: event }));
+          } catch (_) { /* Ignore invalid payload. */ }
+        });
+        source.onerror = () => {
+          source.close();
+          if (stream === source) stream = null;
+          scheduleReconnect();
+        };
       } catch (err) {
-        primed = true;
+        scheduleReconnect();
+      } finally {
+        ticketInFlight = false;
       }
     };
-
-    const openSocket = async () => {
-      try {
-        const response = await API.post('/api/v1/order-events/ws-ticket/');
-        const ticket = response.data && response.data.data ? response.data.data.ticket : '';
-        if (!ticket || closed) return;
-        const params = new URLSearchParams({ ticket });
-        const tenant = tenantName();
-        if (tenant) params.set('tenant', tenant);
-        socket = new WebSocket(webSocketUrl(`/ws/orders/?${params.toString()}`));
-        socket.onopen = () => {
-          connected = true;
-          pull();
-        };
-        socket.onmessage = () => pull();
-        socket.onclose = () => {
-          connected = false;
-          if (!closed) retry = setTimeout(openSocket, 5000);
-        };
-      } catch (err) {
-        connected = false;
-      }
+    const scheduleReconnect = () => {
+      if (stopped || reconnect) return;
+      const delay = Math.min(30000, 3000 * 2 ** Math.min(attempts++, 4));
+      reconnect = setTimeout(() => { reconnect = null; connect(); }, delay);
     };
-
-    const timer = setInterval(() => {
-      if (!connected) pull();
-    }, 20000);
-    openSocket();
+    connect();
     return () => {
-      closed = true;
-      clearInterval(timer);
-      clearTimeout(retry);
-      if (socket) socket.close();
+      stopped = true;
+      clearTimeout(reconnect);
+      clearTimeout(refreshTimer);
+      if (stream) stream.close();
     };
   }, [enabled]);
+}
+
+/** Staff-only SSE connection. Uses the existing tenant-scoped ticket endpoint and
+ * broadcasts the same order-live event consumed by the existing staff screens.
+ * This hook must only run after a successful staff login.
+ */
+export function useStaffOrderLive(session, enabled = true) {
+  const token = enabled ? session?.token : null;
+  const tenant = enabled ? session?.tenant : null;
+  useEffect(() => {
+    if (!token || !tenant) return undefined;
+    let stopped = false;
+    let source = null;
+    let retry = null;
+    let attempts = 0;
+    let lastId = 0;
+    let connecting = false;
+
+    const scheduleReconnect = () => {
+      if (stopped || retry) return;
+      const delay = Math.min(30000, 3000 * (2 ** Math.min(attempts++, 4)));
+      retry = window.setTimeout(() => {
+        retry = null;
+        connect();
+      }, delay);
+    };
+    const connect = async () => {
+      if (stopped || connecting || source) return;
+      connecting = true;
+      try {
+        const response = await axios.post(
+          `${config.apiBaseURL}/staff-live-ticket/`,
+          {},
+          {
+            timeout: 10000,
+            headers: { Authorization: `Bearer ${token}`, 'X-Tenant': tenant },
+          }
+        );
+        if (stopped) return;
+        const ticket = response?.data?.data?.ticket;
+        if (!ticket) throw new Error('Staff SSE ticket unavailable');
+        const stream = new EventSource(
+          `${config.apiBaseURL}/order-events/stream/?${new URLSearchParams({ ticket })}`
+        );
+        source = stream;
+        stream.onopen = () => { attempts = 0; window.dispatchEvent(new Event('restro-announcements-updated')); };
+        stream.addEventListener('staff-announcement-change', () => window.dispatchEvent(new Event('restro-announcements-updated')));
+        stream.addEventListener('order-change', (message) => {
+          if (stopped) return;
+          let payload;
+          try { payload = JSON.parse(message.data); } catch (_) { return; }
+          const id = Number(payload.event_id || 0);
+          if (id && id <= lastId) return;
+          if (id) lastId = id;
+          window.dispatchEvent(new CustomEvent('order-live', {
+            detail: { ...payload, id: id || Date.now() },
+          }));
+        });
+        stream.addEventListener('reservation-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-reservation-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        stream.addEventListener('table-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-table-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        stream.addEventListener('cash-handover-change', (message) => {
+          if (stopped) return;
+          try { window.dispatchEvent(new CustomEvent('restro-cash-handover-updated', { detail: JSON.parse(message.data) })); } catch (_) {}
+        });
+        stream.addEventListener('catalog-availability', (message) => {
+          if (stopped) return;
+          try {
+            const event = JSON.parse(message.data);
+            window.dispatchEvent(new CustomEvent('restro-availability-updated', { detail: event }));
+          } catch (_) { /* Ignore invalid payload. */ }
+        });
+        stream.onerror = () => {
+          stream.close();
+          if (source === stream) source = null;
+          scheduleReconnect();
+        };
+      } catch (_) {
+        scheduleReconnect();
+      } finally {
+        connecting = false;
+      }
+    };
+    connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      if (source) source.close();
+    };
+  }, [token, tenant]);
 }

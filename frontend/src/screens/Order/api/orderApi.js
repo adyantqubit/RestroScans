@@ -10,3 +10,7 @@ export function getOrderItemsAndOrderAPI(data, tenantId) {
 export function CheckOrderConfirmAPI(order, tenantId) {
   return httpClient.post("/check-order-confirm/", order, json).then(readBody).catch(quiet);
 }
+
+export function submitItemComplaint(data) {
+  return httpClient.post("/item-complaint/", data, json).then(readBody);
+}

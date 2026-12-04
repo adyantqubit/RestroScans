@@ -1,5 +1,4 @@
-import { React, useContext, useEffect, useState } from 'react';
-import { Button } from 'antd';
+import React, { useContext, useEffect, useState } from 'react';
 import { useNavigate } from "react-router-dom";
 import '../style/InvoiceDetail.css';
 import { GlobalContext } from "../../../../context/Context";
@@ -16,11 +15,14 @@ export default function InvoiceDetail() {
     setCart,
     rupee_sign,
     setOrderItem,
-    orderItems,
+    orderItems: contextItems,
     setOrders,
-    orders,
+    orders: contextOrder,
   } = useContext(GlobalContext);
 
+  const orders = contextOrder?.order_id ? contextOrder : (secureLocalStorage.getItem("order") || {});
+  const orderItems = Array.isArray(contextItems) ? contextItems.filter(Boolean) : [];
+  const money = value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "0.00";
   var i = 1;
 
   var backgroundColor = 1;
@@ -31,32 +33,22 @@ export default function InvoiceDetail() {
 
   useEffect(() => {
     getOrderItemsAndOrder();
-  }, []);
+  }, [orders?.order_id]);
 
   const getOrderItemsAndOrder = async () => {
-    var tenantName = localStorage.getItem("tenantName");
-    const data = {
-      order: orders.order_id,
-    };
-    const response = await getOrderItemsAndOrderAPI(data, tenantName);
-    if (response) {
-      setLoading(true);
-      if (
-        secureLocalStorage.getItem("order") &&
-        secureLocalStorage.getItem("orderItem")
-      ) {
-        secureLocalStorage.removeItem("order");
-        secureLocalStorage.removeItem("orderItem");
-        secureLocalStorage.setItem("order", response.order);
-        secureLocalStorage.setItem("orderItem", response.orderItem);
-        setOrderItem(secureLocalStorage.getItem("orderItem"));
-        setOrders(secureLocalStorage.getItem("order"));
-      } else {
-        secureLocalStorage.setItem("order", response.order);
-        secureLocalStorage.setItem("orderItem", response.orderItem);
-        setOrderItem(secureLocalStorage.getItem("orderItem"));
-        setOrders(secureLocalStorage.getItem("order"));
-      }
+    const orderId = orders?.order_id;
+    if (!orderId) return;
+    setLoading(true);
+    try {
+      const response = await getOrderItemsAndOrderAPI({ order: orderId }, localStorage.getItem("tenantName"));
+      if (!response?.order || !Array.isArray(response.orderItem)) return;
+      secureLocalStorage.setItem("order", response.order);
+      secureLocalStorage.setItem("orderItem", response.orderItem);
+      setOrderItem(response.orderItem);
+      setOrders(response.order);
+    } catch (error) {
+      console.error("Unable to load order", error);
+    } finally {
       setLoading(false);
     }
   };
@@ -64,6 +56,8 @@ export default function InvoiceDetail() {
   function ExtractDateTime(format) {
     return extractOrderDateTime(format);
   }
+
+  if (!orders?.order_id) return <div role="status" style={{ padding: 20 }}>No active order. Please return to the menu.</div>;
 
   return (
     <>
@@ -80,6 +74,7 @@ export default function InvoiceDetail() {
               style={{ color: colors.headingColor }}
             >
               Invoice Details
+
             </div>
 
             <div className="inv_parent_container">
@@ -115,18 +110,18 @@ export default function InvoiceDetail() {
                   <span className="inv_details_heading">Contact Number </span>
                   <span className="inv_details_colon">: </span>
                   <span className="inv_details_value">
-                    {customerDetail.contact_number}
+                    {customerDetail?.contact_number || "—"}
                   </span>
                 </div>
                 <div className="inv_details_1">
                   <span className="inv_details_heading">Date </span>
                   <span className="inv_details_colon">: </span>
-              <span className='inv_details_value'>{ExtractDateTime(orders.date).date}</span>
+                  <span className='inv_details_value'>{ExtractDateTime(orders.date).date}</span>
                 </div>
                 <div className="inv_details_1">
                   <span className="inv_details_heading">Time </span>
                   <span className="inv_details_colon">: </span>
-              <span className='inv_details_value'>{ExtractDateTime(orders.date).time}</span>
+                  <span className='inv_details_value'>{ExtractDateTime(orders.date).time}</span>
                 </div>
               </div>
 
@@ -183,7 +178,8 @@ export default function InvoiceDetail() {
                             <div className="inv_total_price_container">
                               <span className="inv_total_rating_sub_heading">
                                 {" "}
-                                {rupee_sign} {items.price.toFixed(2)}
+                                {rupee_sign} {money(items.price)}
+                                {Number(items.complaint_adjustment_amount || 0) > 0 && <small style={{ display: "block" }}>Complaint adjustment: −₹{Number(items.complaint_adjustment_amount).toFixed(2)}</small>}
                               </span>
                             </div>
                           </div>
@@ -206,7 +202,7 @@ export default function InvoiceDetail() {
                           </div>{" "}
                           <div className="calculationText">
                             {rupee_sign}
-                            {orders.sub_total.toFixed(2)}
+                            {money(orders.sub_total)}
                           </div>
                         </div>
                         <div className="calculationLine">
@@ -216,35 +212,35 @@ export default function InvoiceDetail() {
                           </div>{" "}
                           <div className="calculationText">
                             {rupee_sign}
-                            {orders.discount_rupees.toFixed(2)}
+                            {money(orders.discount_rupees)}
                           </div>
                         </div>
-                        {orders.loyality_point_price > 0 ?(
-                            <>
-                              <div className="order-calculation-line">
-                                <div className="order-calculation-label">
-                                  <div style={{ width: "98%" }}>Loyality price</div>
-                                  <div>:</div>{" "}
-                                </div>{" "}
-                                <div className="order-calculation-text">
-                                  {rupee_sign}
-                                  {orders.loyality_point_price.toFixed(2)}
-                                </div>
+                        {orders.loyality_point_price > 0 ? (
+                          <>
+                            <div className="order-calculation-line">
+                              <div className="order-calculation-label">
+                                <div style={{ width: "98%" }}>Loyality price</div>
+                                <div>:</div>{" "}
+                              </div>{" "}
+                              <div className="order-calculation-text">
+                                {rupee_sign}
+                                {money(orders.loyality_point_price)}
                               </div>
-                            </>):null}
+                            </div>
+                          </>) : null}
 
                         {orders?.cgst > 0 || orders?.sgst > 0 ? (
-                        <div className="calculationLine">
-                          <div className="calculationLabel">
-                            <div style={{ width: "98%" }}>Total</div>
-                            <div>:</div>{" "}
-                          </div>{" "}
-                          <div className="calculationText">
-                            {rupee_sign}
-                            {orders.total.toFixed(2)}
+                          <div className="calculationLine">
+                            <div className="calculationLabel">
+                              <div style={{ width: "98%" }}>Total</div>
+                              <div>:</div>{" "}
+                            </div>{" "}
+                            <div className="calculationText">
+                              {rupee_sign}
+                              {money(orders.total)}
+                            </div>
                           </div>
-                        </div>
-                         ) : null}
+                        ) : null}
 
                         {orders?.cgst > 0 ? (
                           <div className="calculationLine">
@@ -260,7 +256,7 @@ export default function InvoiceDetail() {
                             </div>{" "}
                             <div className="calculationText">
                               {rupee_sign}
-                              {orders.cgst.toFixed(2)}
+                              {money(orders.cgst)}
                             </div>
                           </div>
                         ) : null}
@@ -273,12 +269,12 @@ export default function InvoiceDetail() {
                                 {(Math.round((orders.sgst / orders.total) * 100).toFixed(
                                   2
                                 ))}
-                               %) :
+                                %) :
                               </div>{" "}
                             </div>{" "}
                             <div className="calculationText">
                               {rupee_sign}
-                              {orders.sgst.toFixed(2)}
+                              {money(orders.sgst)}
                             </div>
                           </div>
                         ) : null}
@@ -297,50 +293,50 @@ export default function InvoiceDetail() {
                             style={{ fontWeight: 600 }}
                           >
                             {rupee_sign}
-                            {orders.final_amount.toFixed(2)}
+                            {money(orders.final_amount)}
                           </div>
                         </div>
                       </>
                     ) : (
                       <>
-                        {orders?.cgst > 0 || orders?.sgst > 0 || orders.loyality_point_price>0? (
+                        {orders?.cgst > 0 || orders?.sgst > 0 || orders.loyality_point_price > 0 ? (
                           <>
-                          <div className="calculationLine">
-                            <div className="calculationLabel">
-                              <div style={{ width: "98%" }}>Sub-Total</div>
-                              <div>:</div>{" "}
-                            </div>{" "}
-                            <div className="calculationText">
-                              {rupee_sign}
-                              {orders.sub_total.toFixed(2)}
+                            <div className="calculationLine">
+                              <div className="calculationLabel">
+                                <div style={{ width: "98%" }}>Sub-Total</div>
+                                <div>:</div>{" "}
+                              </div>{" "}
+                              <div className="calculationText">
+                                {rupee_sign}
+                                {money(orders.sub_total)}
+                              </div>
                             </div>
-                          </div>
 
-                          {orders.loyality_point_price > 0 ?(
-                            <>
-                              <div className="order-calculation-line">
-                                <div className="order-calculation-label">
-                                  <div style={{ width: "98%" }}>Loyality price</div>
-                                  <div>:</div>{" "}
-                                </div>{" "}
-                                <div className="order-calculation-text">
-                                  {rupee_sign}
-                                  {orders.loyality_point_price.toFixed(2)}
+                            {orders.loyality_point_price > 0 ? (
+                              <>
+                                <div className="order-calculation-line">
+                                  <div className="order-calculation-label">
+                                    <div style={{ width: "98%" }}>Loyality price</div>
+                                    <div>:</div>{" "}
+                                  </div>{" "}
+                                  <div className="order-calculation-text">
+                                    {rupee_sign}
+                                    {money(orders.loyality_point_price)}
+                                  </div>
                                 </div>
-                              </div>
-                              {orders?.cgst > 0 || orders?.sgst > 0  ?
-                              <div className="order-calculation-line">
-                                <div className="order-calculation-label">
-                                  <div style={{ width: "98%" }}>Total</div>
-                                  <div>:</div>{" "}
-                                </div>{" "}
-                                <div className="order-calculation-text">
-                                  {rupee_sign}
-                                  {orders.total.toFixed(2)}
-                                </div>
-                              </div>
-                              :null}
-                            </>):null}
+                                {orders?.cgst > 0 || orders?.sgst > 0 ?
+                                  <div className="order-calculation-line">
+                                    <div className="order-calculation-label">
+                                      <div style={{ width: "98%" }}>Total</div>
+                                      <div>:</div>{" "}
+                                    </div>{" "}
+                                    <div className="order-calculation-text">
+                                      {rupee_sign}
+                                      {money(orders.total)}
+                                    </div>
+                                  </div>
+                                  : null}
+                              </>) : null}
                           </>
                         ) : null}
 
@@ -350,27 +346,27 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
                                 {orders.loyality_point_price > 0 ?
-                                <>
-                                (
-                                {(
-                                Math.round((orders.cgst / orders.total) *
-                                  100
-                                ).toFixed(2))}
-                               %) :
-                               </>
-                               :<>
-                                (
-                                {(
-                                Math.round((orders.cgst / orders.sub_total) *
-                                  100
-                                ).toFixed(2))}
-                               %) :
-                               </>}
+                                  <>
+                                    (
+                                    {(
+                                      Math.round((orders.cgst / orders.total) *
+                                        100
+                                      ).toFixed(2))}
+                                    %) :
+                                  </>
+                                  : <>
+                                    (
+                                    {(
+                                      Math.round((orders.cgst / orders.sub_total) *
+                                        100
+                                      ).toFixed(2))}
+                                    %) :
+                                  </>}
                               </div>{" "}
                             </div>{" "}
                             <div className="calculationText">
                               {rupee_sign}
-                              {orders.cgst.toFixed(2)}
+                              {money(orders.cgst)}
                             </div>
                           </div>
                         ) : null}
@@ -380,27 +376,27 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
                                 {orders.loyality_point_price > 0 ?
-                                <>
-                                (
-                                {(
-                                Math.round((orders.sgst / orders.total) *
-                                  100
-                                ).toFixed(2))}
-                               %) :
-                               </>
-                               :<>
-                                (
-                                {(
-                                Math.round((orders.sgst / orders.sub_total) *
-                                  100
-                                ).toFixed(2))}
-                               %) :
-                               </>}
+                                  <>
+                                    (
+                                    {(
+                                      Math.round((orders.sgst / orders.total) *
+                                        100
+                                      ).toFixed(2))}
+                                    %) :
+                                  </>
+                                  : <>
+                                    (
+                                    {(
+                                      Math.round((orders.sgst / orders.sub_total) *
+                                        100
+                                      ).toFixed(2))}
+                                    %) :
+                                  </>}
                               </div>{" "}
                             </div>{" "}
                             <div className="calculationText">
                               {rupee_sign}
-                              {orders.sgst.toFixed(2)}
+                              {money(orders.sgst)}
                             </div>
                           </div>
                         ) : null}
@@ -419,7 +415,7 @@ export default function InvoiceDetail() {
                             style={{ fontWeight: 600 }}
                           >
                             {rupee_sign}
-                            {orders.final_amount.toFixed(2)}
+                            {money(orders.final_amount)}
                           </div>
                         </div>
                       </>

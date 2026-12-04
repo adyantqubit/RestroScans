@@ -77,6 +77,13 @@ def orderCreation(tenant, request):
     return {'order_obj': serializer.save(), 'orderSerializer': serializer}
 
 
+def _cart_note(cart):
+    note = cart.get('special_instructions') or ''
+    if not isinstance(note, str) or len(note) > 300:
+        raise ValidationError({'special_instructions': 'Use a maximum of 300 characters.'})
+    return note.strip()
+
+
 def _new_item_row(order, item, cart, serving_size):
     return {
         'item_id': item.id,
@@ -86,6 +93,7 @@ def _new_item_row(order, item, cart, serving_size):
         'quantity': cart['quantity'],
         'price': cart_line_price(item, serving_size, cart['quantity']),
         'item_status': 'Pending',
+        'special_instructions': _cart_note(cart),
     }
 
 
@@ -105,7 +113,7 @@ def orderItemsCreation(request, order_obj):
     for cart in data['cart']:
         item = items[cart['id']]
         serving_size = _serving_size(cart)
-        existing = pending.filter(item_id=item.id, serving_size=serving_size).first() if merge else None
+        existing = pending.filter(item_id=item.id, serving_size=serving_size, special_instructions=_cart_note(cart)).first() if merge else None
         if existing is None:
             new_rows.append(_new_item_row(order_obj, item, cart, serving_size))
             continue

@@ -117,7 +117,10 @@ Customer menu and ordering stay open. Restaurant management calls do not.
 """
 
 STAFF_ONLY_PREFIXES = {
+    'staff-announcements',
+    'staff-live-ticket',
     'owner-dashboard',
+    'waiter-tracking',
     'workforce',
     'dashboard-data',
     'all-orders',
@@ -175,6 +178,7 @@ STAFF_ONLY_PREFIXES = {
 
 PUBLIC_WRITE_PREFIXES = {
     'customer-manual-payment',  # Customer POST claim; order_access checks X-Order-Token.
+    'item-complaint',  # Customer POST; ensure_order_access validates X-Order-Token.
     'customer-details',
     'update-orders',
     'update-rating-review',

@@ -1,3 +1,10 @@
+from .views.invoice_share import shared_invoice
+from .views.item_complaints import ItemComplaintAPI
+from .views.waiter_tracking import WaiterTrackingAPI
+
+
+
+
 from .views.login_background import LoginBackgroundAPI
 from .views.staff_order_actions import StaffOrderActions
 from .views.staff_tables import StaffTableDashboardAPI
@@ -17,6 +24,7 @@ from .views.notifications import *
 from .views.waiter import *
 from .views.otp import SendOtpAPI, VerifyOtpAPI
 from .views.events import OrderEventsAPI, WsTicketAPI
+from .views.sse import order_event_stream
 from .views.dining import DiningTableAPI, DiningTablePageAPI, RestaurantFloorAPI, PublicTableResolveAPI, PublicTableLocationAPI
 from .views.expenses import ExpenseCategoriesAPI, ExpenseSubTypesAPI, ExpensesAPI, ExpenseDetailAPI, ExpenseStaffAPI, ExpensePayrollSyncAPI
 from .views.payments import CustomerManualPaymentAPIView, CustomerAmountQRAPIView
@@ -24,6 +32,8 @@ from .views.payments import CustomerManualPaymentAPIView, CustomerAmountQRAPIVie
 from .views.workforce import (
     WorkforceEmployees,
     WorkforceEmployeeDetail,
+    WorkforceEmployeeDocuments,
+    WorkforceEmployeeDocumentView,
     WorkforceAttendance,
     WorkforceLeaves,
     WorkforceLeaveDecision,
@@ -35,7 +45,17 @@ from .views.workforce import (
 
 from .views.manual_payment import RestaurantUPISettingsAPI, ManualPaymentVerificationAPI
 
+from tenant_app.views.cash_handover import CashHandoverAPI
+
+from .views.announcements import StaffAnnouncementAPI, StaffLiveTicketAPI
+
 urlpatterns = [
+    path("item-complaint/", ItemComplaintAPI.as_view()),
+    path("staff-announcements/", StaffAnnouncementAPI.as_view()),
+    path("staff-announcements/<int:pk>/", StaffAnnouncementAPI.as_view()),
+    path("staff-live-ticket/", StaffLiveTicketAPI.as_view()),
+    path("invoice/share/<str:token>/", shared_invoice, name="shared-invoice"),
+    path('cash-handover/', CashHandoverAPI.as_view()),
     path("login-background/", LoginBackgroundAPI.as_view()),
     path('workforce/staff-tables/', StaffTableDashboardAPI.as_view()),
     path('workforce/staff-order-actions/', StaffOrderActions.as_view()),
@@ -43,6 +63,7 @@ urlpatterns = [
     path("manual-payment/upi-settings/", RestaurantUPISettingsAPI.as_view()),
     path("manual-payment/verify/", ManualPaymentVerificationAPI.as_view()),
     path('owner-dashboard/', OwnerDashboardAPI.as_view()),
+    path('waiter-tracking/', WaiterTrackingAPI.as_view()),
     path('expenses/categories/', ExpenseCategoriesAPI.as_view()),
     path('expenses/subtypes/', ExpenseSubTypesAPI.as_view()),
     path('expenses/staff/', ExpenseStaffAPI.as_view()),
@@ -51,6 +72,8 @@ urlpatterns = [
     path('expenses/<int:pk>/', ExpenseDetailAPI.as_view()),
     path('workforce/employees/', WorkforceEmployees.as_view()),
     path('workforce/employees/<int:pk>/', WorkforceEmployeeDetail.as_view()),
+    path('workforce/employees/<int:pk>/documents/', WorkforceEmployeeDocuments.as_view()),
+    path('workforce/employees/<int:pk>/documents/<str:kind>/', WorkforceEmployeeDocumentView.as_view()),
     path('workforce/attendance/', WorkforceAttendance.as_view()),
     path('workforce/leaves/', WorkforceLeaves.as_view()),
     path('workforce/leaves/<int:pk>/decision/', WorkforceLeaveDecision.as_view()),
@@ -159,6 +182,7 @@ urlpatterns = [
     path('otp/verify/', VerifyOtpAPI.as_view()),
     path('order-events/', OrderEventsAPI.as_view()),
     path('order-events/ws-ticket/', WsTicketAPI.as_view()),
+    path('order-events/stream/', order_event_stream),
     path('restaurant-floors/', RestaurantFloorAPI.as_view()),
     path('restaurant-floors/<int:pk>/', RestaurantFloorAPI.as_view()),
     path('public-table/table/<int:table_number>/', PublicTableLocationAPI.as_view()),

@@ -249,6 +249,17 @@ EMAIL_BACKEND = env(
 )
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@' + BASE_DOMAIN)
 
+# --- WhatsApp Cloud API (disabled until Meta credentials are approved) --------
+
+WHATSAPP_ENABLED = env_bool('WHATSAPP_ENABLED', False)
+WHATSAPP_API_VERSION = env('WHATSAPP_API_VERSION', 'v22.0')
+WHATSAPP_PHONE_NUMBER_ID = env('WHATSAPP_PHONE_NUMBER_ID', '')
+WHATSAPP_ACCESS_TOKEN = env('WHATSAPP_ACCESS_TOKEN', '')
+WHATSAPP_TEMPLATE_NAME = env('WHATSAPP_TEMPLATE_NAME', '')
+WHATSAPP_TEMPLATE_LANGUAGE = env('WHATSAPP_TEMPLATE_LANGUAGE', 'en_US')
+WHATSAPP_DEFAULT_COUNTRY_CODE = env('WHATSAPP_DEFAULT_COUNTRY_CODE', '91')
+WHATSAPP_TIMEOUT = env_int('WHATSAPP_TIMEOUT', 10)
+
 # --- OTP / SMS ----------------------------------------------------------------
 
 SMS_PROVIDER = env('SMS_PROVIDER', 'console')
@@ -342,3 +353,10 @@ if FIREBASE_CREDENTIALS_FILE and os.path.exists(FIREBASE_CREDENTIALS_FILE):
         pass  # already initialised (autoreload)
     except Exception:
         logging.getLogger('custom_logger').exception('Firebase could not be initialised')
+
+# WhatsApp invoice-ready template; intentionally disabled until Meta approval and credentials.
+WHATSAPP_INVOICE_TEMPLATE_NAME = env('WHATSAPP_INVOICE_TEMPLATE_NAME', '')
+WHATSAPP_INVOICE_TEMPLATE_LANGUAGE = env('WHATSAPP_INVOICE_TEMPLATE_LANGUAGE', 'en')
+WHATSAPP_INVOICE_BUTTON_BASE_URL = env('WHATSAPP_INVOICE_BUTTON_BASE_URL', '')
+PUBLIC_INVOICE_BASE_URL = env('PUBLIC_INVOICE_BASE_URL', '')
+INVOICE_LINK_MAX_AGE_SECONDS = env_int('INVOICE_LINK_MAX_AGE_SECONDS', 604800)

@@ -777,24 +777,42 @@ class CheckOrderConfirmAPIView(APIView):
 
 class DeleteOrderItemsAPIView(APIView):
     def put(self, request, tenant):
-        line = OrderItem.objects.select_related('order_id__customer_id').get(id=request.data['orderItem'])
-        ensure_order_access(request, tenant, line.order_id)
-        line.item_status = 'Cancelled'
-        line.save()
+        order_number = request.data.get('order')
+        item_id = request.data.get('orderItem')
+        if not order_number or not item_id:
+            return Response({'error': 'Order and item are required.'}, status=400)
 
-        order = Order.objects.get(order_id=request.data['order'])
-        order_items = list(OrderItem.objects.filter(order_id=order.id).order_by('-id'))
-        changes = {'sub_total': _active_total(order_items)}
-        if all(item.item_status == 'Cancelled' for item in order_items):
-            changes['cancelled_by'] = request.data.get('cancelled_by', 'Admin')
-            changes['order_status'] = 'Cancelled'
+        # Lock the order first: restaurant acceptance and customer removal must
+        # never be allowed to race past each other.
+        with transaction.atomic():
+            order = Order.objects.select_for_update().select_related('customer_id').filter(
+                order_id=order_number
+            ).first()
+            if order is None:
+                return Response({'error': 'Order not found.'}, status=404)
+            ensure_order_access(request, tenant, order)
 
-        serializer = OrderSerializer(order, data=changes, partial=True)
-        if serializer.is_valid():
+            line = OrderItem.objects.filter(pk=item_id, order_id=order.pk).first()
+            if line is None:
+                return Response({'error': 'Item does not belong to this order.'}, status=404)
+            if order.order_status != 'Placed' or line.item_status != 'Pending':
+                return Response({'error': 'Only pending items in an unaccepted order can be removed.'}, status=409)
+
+            line.item_status = 'Cancelled'
+            line.save(update_fields=['item_status'])
+            order_items = list(OrderItem.objects.filter(order_id=order.pk).order_by('-id'))
+            changes = {'sub_total': _active_total(order_items)}
+            if all(item.item_status == 'Cancelled' for item in order_items):
+                changes['cancelled_by'] = 'Customer'
+                changes['order_status'] = 'Cancelled'
+
+            serializer = OrderSerializer(order, data=changes, partial=True)
+            serializer.is_valid(raise_exception=True)
             serializer.save()
-        else:
-            logger.warning('Order %s update rejected: %s', order.order_id, serializer.errors)
-        return Response({'orderItem': OrderItemSerializer(order_items, many=True).data, 'order': serializer.data})
+            return Response({
+                'orderItem': OrderItemSerializer(order_items, many=True).data,
+                'order': serializer.data,
+            })
 
 
 class PostUpdateOrderItemsAPIView(APIView):

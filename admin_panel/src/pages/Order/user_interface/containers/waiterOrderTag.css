@@ -186,3 +186,24 @@
 .rsAdminOrdersTable .rsWaiterOrderName {
     font-size: 11px !important;
 }
+
+/* Staff Orders: reuse the exact compact metadata sizing already used by Admin.
+   Orders are CSS-grid divs, not HTML table rows. */
+.rsStaffOrdersTable [class*="tableNoColumn"]:has(.rsOrderTableLocation) {
+    gap: 2px !important;
+    padding: 5px 8px !important;
+}
+
+.rsStaffOrdersTable .rsOrderTableLocation {
+    line-height: 1.25 !important;
+}
+
+.rsStaffOrdersTable .rsWaiterOrderTag {
+    padding: 2px 7px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+}
+
+.rsStaffOrdersTable .rsWaiterOrderName {
+    font-size: 11px !important;
+}

@@ -28,6 +28,7 @@ const EMPTY = {
   time: "19:00",
   reservation_status: "Pending",
   special_instructions: "",
+  occasion: "",
 };
 
 export default function ReservationForm({ embedded = false, record = null, onSaved, onClose }) {
@@ -37,6 +38,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
   const [tables, setTables] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [customOccasion, setCustomOccasion] = useState("");
 
   useEffect(() => {
     if (!embedded) enableHeader();
@@ -46,9 +48,13 @@ export default function ReservationForm({ embedded = false, record = null, onSav
   useEffect(() => {
     if (!record) {
       setForm({ ...EMPTY, date: todayStamp() });
+      setCustomOccasion("");
       setError("");
       return;
     }
+    const savedOccasion = record.occasion || "";
+    const choices = ["", "Birthday", "Anniversary", "Business Meeting", "Family Gathering"];
+    setCustomOccasion(choices.includes(savedOccasion) ? "" : savedOccasion);
     setForm({
       name: record.name || "",
       contact_number: record.contact_number || "",
@@ -59,6 +65,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
       time: clockValue(record.time) || "19:00",
       reservation_status: record.reservation_status || "Pending",
       special_instructions: record.special_instructions || "",
+      occasion: choices.includes(savedOccasion) ? savedOccasion : "Other",
     });
     setError("");
   }, [record]);
@@ -102,6 +109,10 @@ export default function ReservationForm({ embedded = false, record = null, onSav
       setError("Email needs an @, or leave it blank.");
       return;
     }
+    if (form.occasion === "Other" && !customOccasion.trim()) {
+      setError("Please enter the occasion.");
+      return;
+    }
     setError("");
     setSaving(true);
     const tenant = JSON.parse(localStorage.getItem("tenantInfo")).tenant_name;
@@ -116,6 +127,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
       time: form.time,
       reservation_status: form.reservation_status || "Pending",
       special_instructions: form.special_instructions.trim(),
+      occasion: form.occasion === "Other" ? customOccasion.trim() : form.occasion,
     });
     setSaving(false);
     if (response && response.msg === "Saved Successfully") {
@@ -153,7 +165,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
           <option value="">Unassigned</option>
           {extraTable ? <option value={extraTable}>{extraTable}</option> : null}
           {knownTables.map((table) => (
-            <option key={table.id} value={table.name}>{table.name} · {table.seats} seats</option>
+            <option key={table.id} value={table.name}>{table.floor_name || "Ground Floor"} — {table.name} · {table.seats} seats</option>
           ))}
         </select>
       </div>
@@ -176,6 +188,24 @@ export default function ReservationForm({ embedded = false, record = null, onSav
         <label className="opt" htmlFor="booking-email">Email</label>
         <input id="booking-email" type="email" value={form.email} onChange={(event) => setField("email", event.target.value)} placeholder="Optional" />
       </div>
+      <div className={style.field}>
+        <label className="opt" htmlFor="booking-occasion">Occasion</label>
+        <select id="booking-occasion" value={form.occasion} onChange={(event) => { setField("occasion", event.target.value); if (event.target.value !== "Other") setCustomOccasion(""); }}>
+          <option value="">No special occasion</option>
+          <option value="Birthday">Birthday</option>
+          <option value="Anniversary">Anniversary</option>
+          <option value="Business Meeting">Business Meeting</option>
+          <option value="Family Gathering">Family Gathering</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      {form.occasion === "Other" && (
+        <div className={style.field}>
+          <label className="req" htmlFor="booking-custom-occasion">Specify Occasion</label>
+          <input id="booking-custom-occasion" value={customOccasion} maxLength={50}
+            onChange={(event) => setCustomOccasion(event.target.value)} placeholder="Type your occasion" required />
+        </div>
+      )}
       <div className={`${style.field} ${style.wide}`}>
         <label className="opt" htmlFor="booking-note">Note</label>
         <input id="booking-note" value={form.special_instructions} onChange={(event) => setField("special_instructions", event.target.value)} placeholder="Birthday, high chair, window seat" />

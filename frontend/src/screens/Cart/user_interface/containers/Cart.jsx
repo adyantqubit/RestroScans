@@ -9,7 +9,7 @@ import secureLocalStorage from "react-secure-storage";
 import { updateOrdersApi, decreaseCartLine, cartSubtotal, plateLabel, removeCartLine, orderUpdatePayload } from '../../services/cartService';
 import vegIcon from '../../../../images/veg_icon.png'
 import nonVegIcon from '../../../../images/nonveg_icon.png'
-import {BiArrowBack} from 'react-icons/bi'
+import { BiArrowBack } from 'react-icons/bi'
 import { TenantValidate } from '../../../../components/Validators/ConfirmTenant'
 import empty_cart_img from "../../../../images/empty_cart_img.png"
 import blankCart from "../../../../images/blankCart.png"
@@ -21,7 +21,7 @@ const Cart = () => {
   TenantValidate()
   const nav = useNavigate()
   var { isDetailPopupOpen, setDetailPopupVisiblity, removeProductIndex, setRemoveProductIndex, selectedItem, setSelectedItem, isPopupOpen, setPopupVisiblity } = useCartState();
-    const { cart, setCart, colors,rupee_sign } = useContext(GlobalContext)
+  const { cart, setCart, colors, rupee_sign } = useContext(GlobalContext)
 
   function decreaseQuantity(selectedItem) {
     var next = decreaseCartLine(cart, selectedItem)
@@ -33,40 +33,40 @@ const Cart = () => {
     localStorage.setItem('cart', JSON.stringify(cart))
   }
 
-  {}
+  { }
 
   var orders = secureLocalStorage.getItem('order');
   var orderItem = secureLocalStorage.getItem('orderItem');
 
   { }
 
-  {}
+  { }
 
   const navigations = async () => {
     const cartData = orderUpdatePayload(cart, orders, orderItem);
     var tenantName = localStorage.getItem("tenantName")
     const response = await updateOrdersApi(tenantName, cartData);
     if (response) {
-        if(secureLocalStorage.getItem("order") && secureLocalStorage.getItem("orderItem")){
-          secureLocalStorage.removeItem('order');
-          secureLocalStorage.removeItem('orderItem');
-          secureLocalStorage.setItem("order", response.order)
-          secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
+      if (secureLocalStorage.getItem("order") && secureLocalStorage.getItem("orderItem")) {
+        secureLocalStorage.removeItem('order');
+        secureLocalStorage.removeItem('orderItem');
+        secureLocalStorage.setItem("order", response.order)
+        secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
 
-          localStorage.removeItem('cart');
-          setCart([]);
-        }
-        else{
-          secureLocalStorage.setItem("order", response.order)
-          secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
-        }
+        localStorage.removeItem('cart');
+        setCart([]);
+      }
+      else {
+        secureLocalStorage.setItem("order", response.order)
+        secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
+      }
     }
     navigate('/order')
   };
 
   { }
 
-   {}
+  { }
 
   const navigate = useNavigate();
 
@@ -76,11 +76,11 @@ const Cart = () => {
 
   { }
 
-  function itemsSubtotal(){
+  function itemsSubtotal() {
     return cartSubtotal(cart)
   }
 
-  function TrimPlate(size){
+  function TrimPlate(size) {
     return plateLabel(size)
   }
 
@@ -90,21 +90,21 @@ const Cart = () => {
 
       <div className={style.cartContainer} style={{ color: colors.backgroundTheme }}>
         <div style={{ color: colors.headingColor }} className={style.cartTitle}>
-        <BiArrowBack onClick={e=>nav("/menu-item")}/>
-        <div className={style.title_length}>MY CART ({cart.length})</div></div>
+          <BiArrowBack onClick={e => nav("/menu-item")} />
+          <div className={style.title_length}>MY CART ({cart.length})</div></div>
 
-        {cart.length > 0 ? cart.toReversed().map((item, i) =>
+        {cart.length > 0 ? [...cart].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true })).map((item, i) =>
           <div className={style.card} >
             <RemoveItem removeProductIndex={removeProductIndex} currentIndex={item} setRemoveProductIndex={setRemoveProductIndex} />
 
             <div className={style.imgContainer}>
-            {item.best?<div className={style.ribbon}>Best Seller</div>:null}
+              {item.best ? <div className={style.ribbon}>Best Seller</div> : null}
               <img alt="" src={config.siteURL + item.icon} className={style.img} />
               {item.item_type == "Veg" ?
                 <img alt="" src={vegIcon} className={style.type_img} />
                 :
-                item.item_type == "Other"?null:
-                <img alt="" src={nonVegIcon} className={style.type_img} />}
+                item.item_type == "Other" ? null :
+                  <img alt="" src={nonVegIcon} className={style.type_img} />}
             </div>
             <div className={style.infomation}>
 
@@ -124,9 +124,9 @@ const Cart = () => {
               </div>
 
               <div className={style.row2} style={{ color: colors.subHeadingColor }}>
-              <div className={style.price} style={{ color: colors.subHeadingColor,justifyContent:"flex-start" }}>{rupee_sign}  {item.price}</div>
+                <div className={style.price} style={{ color: colors.subHeadingColor, justifyContent: "flex-start" }}>{rupee_sign}  {item.price}</div>
 
-              <div className={style.price} style={{ color: colors.subHeadingColor }}>{rupee_sign}  {(item.price*item.quantity).toFixed(2)}</div>
+                <div className={style.price} style={{ color: colors.subHeadingColor }}>{rupee_sign}  {(item.price * item.quantity).toFixed(2)}</div>
 
               </div>
             </div>
@@ -135,7 +135,7 @@ const Cart = () => {
 
       </div>
 
-      {cart.length > 0 ? <div className={style.btnContainer} style={{background:colors.backgroundTheme, color: colors.subHeadingColor }}>
+      {cart.length > 0 ? <div className={style.btnContainer} style={{ background: colors.backgroundTheme, color: colors.subHeadingColor }}>
         <div className={style.subTotal}><div className={style.label}>Sub total :</div><div className={style.text}>{rupee_sign}  {itemsSubtotal().toFixed(2)}</div></div>
 
         <div className={style.flex}>
@@ -152,7 +152,7 @@ const Cart = () => {
 export default Cart
 
 function RemoveItem({ removeProductIndex, currentIndex, setRemoveProductIndex }) {
-  const { cart, setCart,rupee_sign } = useContext(GlobalContext)
+  const { cart, setCart, rupee_sign } = useContext(GlobalContext)
 
   function removeFromCart() {
     var nextCart = removeCartLine(cart, removeProductIndex)
@@ -174,7 +174,7 @@ function RemoveItem({ removeProductIndex, currentIndex, setRemoveProductIndex })
 }
 
 function BlankPage() {
-  {}
+  { }
 
   var orders = secureLocalStorage.getItem('order');
   var { orderItems, setOrderItem } = useBlankPageState();
@@ -184,7 +184,7 @@ function BlankPage() {
   }, [])
 
   const goToOrderDetails = () => {
-   nav('/order')
+    nav('/order')
   };
 
   { }
@@ -200,54 +200,54 @@ function BlankPage() {
           {/* End of modified  */}
         </div>
         <div className={style.blankText} style={{ color: colors.subHeadingColor }}>
-        Please add delicious dishes from menu
+          Please add delicious dishes from menu
         </div>
         <div className={style.blankBtnContainer} >
           <button className={style.blankBtn} style={{ color: colors.backgroundTheme, background: colors.bannerColor }} onClick={e => nav("/menu-item")}>Browse Menu</button>
         </div>
       </div>
 
-      {orderItems && orderItems.filter(dt=>dt.item_status == "Pending" || dt.item_status == "Confirm").length > 0 ?
-      <>
-      { orders ?
-      <>
-        <div className={style.blankText} style={{ color: colors.subHeadingColor,marginTop:"25px" }}>
-        Please tap to see your current order
-        </div>
-      <div className={style.orderDetailsContainer} onClick={e => goToOrderDetails() }>
-      <div className={style.cartTableHeadingContainer}>
-        <div className={style.cartDataContainer}>
-          <div className={style.orderIdHeadingContainer}>
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Order Id</span>
-          </div>
-          <div className={style.tableNoHeadingContainer}>
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Table Number</span>
-          </div>
-          <div className={style.totalHeadingContainer}>
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Total</span>
-          </div>
-        </div>
-      </div>
-      <hr class={style.horizontalLine}></hr>
-      <div className={style.cartTableHeadingContainer}>
-        <div className={style.cartDataContainer}>
-          <div className={style.orderIdHeadingContainer}>
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.order_id}</span>
-          </div>
-          <div className={style.tableNoHeadingContainer}>
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.table_number}</span>
-          </div>
-          <div className={style.totalHeadingContainer}>
+      {orderItems && orderItems.filter(dt => dt.item_status == "Pending" || dt.item_status == "Confirm").length > 0 ?
+        <>
+          {orders ?
+            <>
+              <div className={style.blankText} style={{ color: colors.subHeadingColor, marginTop: "25px" }}>
+                Please tap to see your current order
+              </div>
+              <div className={style.orderDetailsContainer} onClick={e => goToOrderDetails()}>
+                <div className={style.cartTableHeadingContainer}>
+                  <div className={style.cartDataContainer}>
+                    <div className={style.orderIdHeadingContainer}>
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Order Id</span>
+                    </div>
+                    <div className={style.tableNoHeadingContainer}>
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Table Number</span>
+                    </div>
+                    <div className={style.totalHeadingContainer}>
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>Total</span>
+                    </div>
+                  </div>
+                </div>
+                <hr class={style.horizontalLine}></hr>
+                <div className={style.cartTableHeadingContainer}>
+                  <div className={style.cartDataContainer}>
+                    <div className={style.orderIdHeadingContainer}>
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.order_id}</span>
+                    </div>
+                    <div className={style.tableNoHeadingContainer}>
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.table_number}</span>
+                    </div>
+                    <div className={style.totalHeadingContainer}>
 
-            <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.final_amount.toFixed(2)}</span>
-          </div>
-        </div>
-      </div>
-      </div>
-      </>
-      : null }
-      </>
-      :null }
+                      <span className={style.cartHeading} style={{ color: colors.subHeadingColor }}>{orders.final_amount.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+            : null}
+        </>
+        : null}
     </div>
   )
 }

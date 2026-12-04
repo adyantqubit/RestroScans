@@ -8,6 +8,8 @@ import { CheckCircleOutlined } from '@ant-design/icons';
 
 export default function ReservationForm({ isModalOpenn, handleCancell }) {
     const [form] = Form.useForm();
+    const [occasionChoice, setOccasionChoice] = useState("");
+    const [customOccasion, setCustomOccasion] = useState("");
 
     // get data from context
     var { colors } = useContext(GlobalContext);
@@ -26,12 +28,17 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
     var minDate = year + "-" + month + "-" + tdate;
 
     const handleFormSubmit = async (formdata) => {
+        if (occasionChoice === "Other" && !customOccasion.trim()) {
+            message.error("Please enter your occasion");
+            return;
+        }
         var reservationData = {
             name: formdata.name,
             email: formdata.email,
             contact_number: formdata.contact_number,
             number_of_person: formdata.number_of_person,
             special_instructions: formdata.special_instructions,
+            occasion: occasionChoice === "Other" ? customOccasion.trim() : (formdata.occasion || ""),
             reservation_status: "Pending",
             date: formdata.date,
             time: formdata.time,
@@ -53,6 +60,8 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
             });
             handleCancell()
             form.resetFields();
+            setOccasionChoice("");
+            setCustomOccasion("");
         }
     };
 
@@ -105,7 +114,7 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
                         <Input allowClear />
                     </Form.Item>
 
-                     <Form.Item
+                    <Form.Item
                         name="contact_number"
                         label={<div className="labelContainer"><span>Contact Number &nbsp;</span></div>}
                         rules={[
@@ -133,10 +142,10 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
                                     }
                                     if (value) {
                                         if (/^[0-9]*[.,]?[0-9]*$/.test(value)) {
-                                          return Promise.resolve();
+                                            return Promise.resolve();
                                         }
-                                          return Promise.reject(new Error("Contact number has to be in digits"));
-                                      }
+                                        return Promise.reject(new Error("Contact number has to be in digits"));
+                                    }
                                     return Promise.resolve();
                                 },
                             }),
@@ -187,6 +196,30 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
                         <input className='reservation_inputbox' type='time' style={{ width: "98%" }}
                         />
                     </Form.Item>
+
+                    <Form.Item name="occasion" label="Occasion">
+                        <select className="reservation_inputbox" style={{ width: "98%" }} value={occasionChoice} onChange={(event) => {
+                            const next = event.target.value;
+                            setOccasionChoice(next);
+                            form.setFieldsValue({ occasion: next });
+                            if (next !== "Other") setCustomOccasion("");
+                        }}>
+                            <option value="">No special occasion</option>
+                            <option value="Birthday">Birthday</option>
+                            <option value="Anniversary">Anniversary</option>
+                            <option value="Business Meeting">Business Meeting</option>
+                            <option value="Family Gathering">Family Gathering</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </Form.Item>
+
+                    {occasionChoice === "Other" && (
+                        <Form.Item label="Specify Occasion" required>
+                            <Input className="reservation_inputbox" value={customOccasion} maxLength={50}
+                                onChange={(event) => setCustomOccasion(event.target.value)}
+                                placeholder="Type your occasion" style={{ width: "98%" }} />
+                        </Form.Item>
+                    )}
 
                     <Form.Item
                         name="special_instructions"

@@ -17,21 +17,21 @@ export const color3 = "#b3ff66";
 export default function Context(props) {
     var { tenantName, setTenantName, restaurant_name, setRestaurant_name, rupee_sign, setRupee_sign, orderItems, setOrderItem, orders, setOrders, subscribePlan, setSubscribePlan, tenantDetails, setTenantDetails, colors, setColors, searchedValue, setSearchedValue, cart, setCart } = useContextState();
 
-    if(secureLocalStorage.getItem('order'))
-    var orders = secureLocalStorage.getItem('order');
+
 
     useEffect(() => {
-        if (JSON.parse(localStorage.getItem("cart"))) {
-            cart = JSON.parse(localStorage.getItem("cart"))
-            setCart(JSON.parse(localStorage.getItem("cart")))
-        }
-        else {
-            setCart([])
-        }
+        try {
+            const storedCart = JSON.parse(localStorage.getItem("cart") || "[]");
+            setCart(Array.isArray(storedCart) ? storedCart : []);
+        } catch { setCart([]); }
+        const storedOrder = secureLocalStorage.getItem("order");
+        const storedItems = secureLocalStorage.getItem("orderItem");
+        if (storedOrder?.order_id) setOrders(storedOrder);
+        if (Array.isArray(storedItems)) setOrderItem(storedItems);
 
         getMenu(resolveTenantSlug());
-        if(secureLocalStorage.getItem('order'))
-        checkPaymentStatus()
+        if (secureLocalStorage.getItem('order'))
+            checkPaymentStatus()
     }, [])
 
     useEffect(() => {
@@ -44,26 +44,29 @@ export default function Context(props) {
     const getMenu = async (tenant) => {
         const response = await gettenantList(tenant);
         if (response) {
-          setTenantDetails(response.tenantDetails);
-          setSubscribePlan(response.features_provided)
+            setTenantDetails(response.tenantDetails);
+            setSubscribePlan(response.features_provided)
         }
-      };
+    };
 
-      const checkPaymentStatus = async () => {
+    const checkPaymentStatus = async () => {
         var tenantName = localStorage.getItem("tenantName")
         const order = {
-            order_id: orders.order_id,
+            order_id: secureLocalStorage.getItem("order")?.order_id,
         }
-        const response = await postCheckPaymentStatus(order, tenantName);
-            if (response.order!=null) {
+        if (!order.order_id) return;
+        try {
+            const response = await postCheckPaymentStatus(order, tenantName);
+            if (response?.order != null) {
                 secureLocalStorage.removeItem('order')
                 secureLocalStorage.removeItem('invoice_detail')
 
-                if(secureLocalStorage.getItem('customer_details')){
-                secureLocalStorage.setItem('order',response.order)
-                secureLocalStorage.setItem('invoice_detail',response)
+                if (secureLocalStorage.getItem('customer_details')) {
+                    secureLocalStorage.setItem('order', response.order)
+                    secureLocalStorage.setItem('invoice_detail', response)
                 }
-        }
+            }
+        } catch (error) { console.error("Unable to check payment status", error); }
     }
 
     return (
@@ -76,9 +79,9 @@ export default function Context(props) {
                 colors, setColors,
                 cart, setCart,
                 restaurant_name, setRestaurant_name,
-                subscribePlan,setSubscribePlan,
+                subscribePlan, setSubscribePlan,
                 tenantDetails,
-                rupee_sign,setRupee_sign,
+                rupee_sign, setRupee_sign,
                 orderItems,
                 setOrderItem,
                 orders,

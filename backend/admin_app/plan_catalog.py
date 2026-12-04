@@ -5,10 +5,10 @@ of a plan, so editing a plan changes every restaurant on that plan. A restaurant
 stores only its plan name, plus any extra features added for that restaurant alone.
 """
 
-STARTER = ('menu', 'whatsapp', 'social', 'admin', 'staff')
+STARTER = ('menu', 'whatsapp', 'social', 'admin')
 DELIGHTFUL = STARTER + ('order', 'order_cancel', 'report', 'rating', 'discount')
 YUMMY = DELIGHTFUL + ('reservation', 'payment', 'loyalty')
-DELICIOUS = YUMMY + ('expense', 'account')
+DELICIOUS = YUMMY + ('staff', 'expense', 'account', 'bulk_messaging', 'cash_handover')
 
 # code, label shown in Django admin.
 FEATURES = (
@@ -27,6 +27,8 @@ FEATURES = (
     ('staff', 'staff management'),
     ('expense', 'expense'),
     ('account', 'account'),
+    ('bulk_messaging', 'Bulk Messaging'),
+    ('cash_handover', 'Cash Handover'),
 )
 
 PLANS = (
@@ -43,6 +45,8 @@ PLAN_DEFAULTS = dict(PLANS)
 
 # A feature on the right cannot be ticked unless the plan also has the one on the left.
 FEATURE_REQUIRES = {
+    'cash_handover': ('expense', 'staff'),
+    'bulk_messaging': ('staff',),
     'order_cancel': ('order',),
     'report': ('order',),
     'discount': ('order',),
@@ -58,6 +62,12 @@ KNOWN_CODES = {code for code, _label in FEATURES}
 # First URL segment under /api/v1/ and the feature it needs.
 # Menu, theme, settings and footer stay open on every plan.
 PATH_FEATURE = {
+    'staff-announcements': 'bulk_messaging',
+    'cash-handover': 'cash_handover',
+    'workforce': 'staff',
+    'waiter-tracking': 'order',
+    'reports': 'report',
+    'manual-payment': 'order',
     'expenses': 'expense',
     'customer-details': 'order',
     'update-orders': 'order',
@@ -282,6 +292,12 @@ def codes_for_request(request):
 def required_feature(path):
     if not path or not path.startswith('/api/v1/'):
         return ''
+    if path == '/api/v1/order-events/stream/':
+        return ''  # Signed tenant/order ticket is validated by the stream.
+    if path.startswith(('/api/v1/workforce/staff-tables/', '/api/v1/workforce/staff-order-actions/', '/api/v1/workforce/staff-operations/')):
+        return 'order'
+    if path.startswith('/api/v1/manual-payment/upi-settings/'):
+        return 'payment'
     segment = path[len('/api/v1/'):].split('/', 1)[0]
     return PATH_FEATURE.get(segment, '')
 
@@ -336,8 +352,10 @@ def setting_write_data(request, data):
     if codes is None:
         return data
     data = _copied(data)
+    if 'rating' not in codes:
+        data.pop('show_item_ratings_to_customers', None)
     if 'loyalty' not in codes:
-        data['allow_loyality_points'] = False
+        data.pop('allow_loyality_points', None)
     if 'discount' not in codes and 'discount_in' in data:
         data.pop('discount_in')
     if 'whatsapp' not in codes and 'whatsapp_number' in data:

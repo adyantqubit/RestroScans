@@ -1,5 +1,5 @@
 """Staff order details and kitchen availability. Uses existing Order/OrderItem models and pricing."""
-from django.db import transaction
+from django.db import transaction, connection
 from django.db.models import Avg
 from django.core.exceptions import ValidationError
 from decimal import Decimal, InvalidOperation
@@ -9,6 +9,10 @@ from rest_framework.response import Response
 from tenant_app.models import Order, OrderItem, Item, Category
 from tenant_app.serializers import OrderSerializer, OrderItemSerializer
 from tenant_app.services.order_service import cart_line_price
+from tenant_app.services.sse_bus import publish_order_event
+import logging
+
+logger = logging.getLogger(__name__)
 from tenant_app.views.workforce import logged_employee, staff_permissions, owner
 
 
@@ -150,8 +154,20 @@ class StaffOrderActions(APIView):
             item = Item.objects.filter(pk=request.data.get('item_id')).first()
             if not item:
                 return Response({'error': 'Menu item not found.'}, status=404)
+            old_available = item.kitchen_available
             item.kitchen_available = request.data['available']
             item.save(update_fields=['kitchen_available'])
+            # Publish after successful save. Do not fail the staff action if Redis is down.
+            if old_available != item.kitchen_available:
+                try:
+                    publish_order_event(connection.schema_name, {
+                        'event_type': 'KitchenAvailabilityChanged',
+                        'item_id': item.pk,
+                        'item_name': item.name,
+                        'available': item.kitchen_available,
+                    })
+                except Exception:
+                    logger.exception('Kitchen availability SSE publish failed')
             return Response({'success': True, 'item_id': item.pk, 'available': item.kitchen_available})
         if 'orders' not in permissions:
             return Response({'error': 'Order editing permission required.'}, status=403)

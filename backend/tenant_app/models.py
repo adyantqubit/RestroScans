@@ -263,6 +263,15 @@ class OrderItem(models.Model):
     kot_print_status = models.BooleanField(default=False)
     cancel_reason = models.TextField(null=True, blank=True)
     send_notifications_on_item_update = models.BooleanField(default=False)
+    special_instructions = models.CharField(max_length=300, blank=True, default="")
+    customer_complaint = models.CharField(max_length=500, blank=True, default="")
+    complaint_created_at = models.DateTimeField(null=True, blank=True)
+    complaint_acknowledged_at = models.DateTimeField(null=True, blank=True)
+    complaint_adjustment_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
 
     class Meta:
         verbose_name = 'Order Item'
@@ -315,6 +324,7 @@ class Reservation(models.Model):
     contact_number = models.CharField(max_length=10, validators=[validate_mobile_number])
     number_of_person = models.CharField(max_length=255, null=True, blank=True)
     special_instructions = models.TextField(null=True, blank=True)
+    occasion = models.CharField(max_length=50, blank=True, default='')
     date = models.DateField(auto_now_add=False, blank=True, null=True, verbose_name='Date')
     time = models.TimeField(auto_now_add=False, blank=True, null=True)
     table_number = models.CharField(max_length=255, null=True, blank=True)
@@ -461,6 +471,10 @@ class StaffEmployee(workforce_models.Model):
         validators=[workforce_min(0)],
     )
     joining_date = workforce_models.DateField()
+    id_proof_type = models.CharField(max_length=30, blank=True, default='')
+    id_last_four = models.CharField(max_length=4, blank=True, default='')
+    photo_file = models.CharField(max_length=120, blank=True, default='')
+    id_document_file = models.CharField(max_length=120, blank=True, default='')
     is_active = workforce_models.BooleanField(default=True)
 
     def __str__(self):
@@ -835,8 +849,14 @@ class RestaurantExpense(models.Model):
             ('UPI', 'UPI'),
             ('Bank', 'Bank Transfer'),
             ('Card', 'Card'),
+            ('Cheque', 'Cheque'),
             ('Other', 'Other')
         ]
+    )
+    cheque_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default=''
     )
     remark = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -889,3 +909,85 @@ class OrderPaymentVerification(models.Model):
 
     class Meta:
         verbose_name = 'Order Payment Verification'
+
+
+
+
+class CashHandover(models.Model):
+    """Tracks cash transfers between admin and restaurant staff."""
+
+    sender = models.ForeignKey(
+        StaffEmployee,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="cash_sent"
+    )
+    receiver = models.ForeignKey(
+        StaffEmployee,
+        on_delete=models.PROTECT,
+        related_name="cash_received"
+    )
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=[
+            ("Pending", "Pending"),
+            ("Accepted", "Accepted"),
+            ("Rejected", "Rejected"),
+        ],
+        default="Pending"
+    )
+    note = models.CharField(
+        max_length=500,
+        blank=True
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+    decided_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+
+
+class CashExpenseLink(models.Model):
+    """Links existing restaurant expenses with staff cash."""
+
+    employee = models.ForeignKey(
+        StaffEmployee,
+        on_delete=models.PROTECT,
+        related_name="cash_expenses"
+    )
+    expense = models.OneToOneField(
+        RestaurantExpense,
+        on_delete=models.PROTECT,
+        related_name="cash_handover_link"
+    )
+    deducted_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+
+class StaffAnnouncement(models.Model):
+    title = models.CharField(max_length=150)
+    message = models.TextField(max_length=2000)
+    recipients = models.CharField(max_length=20, default='all')
+    priority = models.CharField(max_length=10, default='normal')
+    sender = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)    

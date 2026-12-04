@@ -8,7 +8,7 @@ sees new orders when Redis is not running.
 import logging
 
 from asgiref.sync import async_to_sync
-from django.db import connection
+from django.db import connection, transaction
 
 from common.request_context import get_actor
 
@@ -25,7 +25,7 @@ def record_order_change(order, created):
 
     summary = _summary(order, previous, event_type)
     event = _save_event(order, event_type, summary)
-    _publish(order, event_type, summary, event)
+    _publish_after_commit(order, event_type, summary, event)
     return event
 
 
@@ -35,7 +35,7 @@ def record_items_changed(order):
         return None
     summary = f'Order {order.order_id} items updated'
     event = _save_event(order, 'OrderModified', summary)
-    _publish(order, 'OrderModified', summary, event)
+    _publish_after_commit(order, 'OrderModified', summary, event)
     return event
 
 
@@ -97,7 +97,11 @@ def _save_event(order, event_type, summary):
         return None
 
 
-def _publish(order, event_type, summary, event):
+def _publish_after_commit(order, event_type, summary, event):
+    """Publish only after the saved order is visible to other browser sessions."""
+    schema = getattr(connection, 'schema_name', None)
+    if not schema or schema == 'public':
+        return
     payload = {
         'event_type': event_type,
         'order_id': order.order_id,
@@ -107,17 +111,22 @@ def _publish(order, event_type, summary, event):
         'actor': get_actor(),
         'event_id': getattr(event, 'id', None),
     }
-    schema = getattr(connection, 'schema_name', None)
-    if not schema or schema == 'public':
-        return
-    try:
-        from channels.layers import get_channel_layer
-        layer = get_channel_layer()
-        if layer is None:
-            return
-        async_to_sync(layer.group_send)(
-            f'orders_{schema}',
-            {'type': 'order.event', 'order_id': order.order_id, 'payload': payload},
-        )
-    except Exception:
-        logger.info('websocket publish skipped schema=%s', schema)
+
+    def deliver():
+        try:
+            from .sse_bus import publish_order_event
+            publish_order_event(schema, payload)
+        except Exception:
+            logger.exception('SSE publish failed schema=%s', schema)
+        try:
+            from channels.layers import get_channel_layer
+            layer = get_channel_layer()
+            if layer is not None:
+                async_to_sync(layer.group_send)(
+                    f'orders_{schema}',
+                    {'type': 'order.event', 'order_id': payload['order_id'], 'payload': payload},
+                )
+        except Exception:
+            logger.info('websocket publish skipped schema=%s', schema)
+
+    transaction.on_commit(deliver)

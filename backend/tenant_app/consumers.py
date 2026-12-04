@@ -23,7 +23,7 @@ class OrderEventsConsumer(AsyncWebsocketConsumer):
             return
         # The ticket (from POST order-events/ws-ticket/) says whether this is staff or one order's customer.
         order_id = read_ws_ticket(ticket, schema)
-        if order_id is None:
+        if order_id is None or order_id == '__public_catalog__':
             await self.close()
             return
         self.order_id = order_id

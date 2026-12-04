@@ -45,7 +45,14 @@ const tenantName = () => {
   return window.location.hostname.split(".")[0];
 };
 
-const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffMode = false }) => {
+const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffMode = false, complaintRequest = null }) => {
+  const [notesItemId, setNotesItemId] = useState(null);
+  const [adjustmentBusy, setAdjustmentBusy] = useState(false);
+  const [adjustmentDrafts, setAdjustmentDrafts] = useState({});
+  useEffect(() => {
+    if (complaintRequest && String(complaintRequest.orderId) === String(recordId)) setNotesItemId("all-complaints");
+    else setNotesItemId(null);
+  }, [complaintRequest, recordId]);
   const navigate = useNavigate();
   const { state } = useLocation();
   const id = embedded ? recordId : (state ? state.id : null);
@@ -118,7 +125,7 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
       url: "/api/v1/workforce/staff-operations/",
       method,
       headers: { Authorization: `Bearer ${session.token}`, "X-Tenant": session.tenant },
-      ...(method === "get" ? { params: { section: "orders" } } : { data: { section: "orders", ...data } }),
+      ...(method === "get" ? { params: { section: "orders", order_pk: id } } : { data: { section: "orders", ...data } }),
     });
     return response.data;
   };
@@ -291,11 +298,38 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
 
 
     return () => window.removeEventListener("order-live", onLive);
-  }, [orderId]);
+  }, [orderId, id, staffMode]);
 
   // Staff and owner use the same discount, loyalty and tax preview rules.
   const handleWaiterLoyaltyChange = (event) => changeLoyaltyPoints(event);
 
+  const renderAdjustment = (line) => {
+    const saved = Number(line.complaint_adjustment_amount || 0);
+    const original = Number(line.price || 0) + saved;
+    const draft = adjustmentDrafts[line.id] || { mode: saved === 0 ? "none" : saved === original ? "full" : "partial", amount: String(saved) };
+    const change = (patch) => setAdjustmentDrafts(old => ({ ...old, [line.id]: { ...draft, ...patch } }));
+    const submit = async () => {
+      setAdjustmentBusy(true);
+      try {
+        await verificationApi("post", { action: "adjust_complaint", item_id: line.id, mode: draft.mode, amount: draft.amount });
+        await Promise.all([getOrderDetail(), getOrderItems(), refreshVerification()]);
+        setAdjustmentDrafts(old => { const next = { ...old }; delete next[line.id]; return next; });
+        Message("Complaint adjustment saved", "success");
+      } catch (error) {
+        Message(error.response?.data?.error || error.message, "error");
+      } finally { setAdjustmentBusy(false); }
+    };
+    return <section style={{ padding: "8px 0" }}>
+      <p>Original amount: ₹{original.toFixed(2)} | Adjustment: ₹{saved.toFixed(2)} | Payable: ₹{Number(line.price || 0).toFixed(2)}</p>
+      {!staffMode && orderDetailsObj?.payment_status === "Pending" && orderDetailsObj?.order_status === "Served" && <>
+        <select aria-label="Complaint adjustment" value={draft.mode} onChange={e => change({ mode: e.target.value })}>
+          <option value="none">No Adjustment</option><option value="full">Full Adjustment</option><option value="partial">Partial Adjustment</option>
+        </select>
+        {draft.mode === "partial" && <input aria-label="Adjustment amount" type="number" min="0" max={original} step="0.01" value={draft.amount} onChange={e => change({ amount: e.target.value })} />}
+        <button type="button" disabled={adjustmentBusy} onClick={submit}>Save Adjustment</button>
+      </>}
+    </section>;
+  };
   const getOrderDetail = async () => {
     const response = staffMode
       ? await staffApi("get").then((data) => ({
@@ -827,6 +861,7 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
                   <tr>
                     <th className="erp-col-item">Item</th>
                     <th>Status</th>
+                    <th>Item Notes</th>
                     <th>Size</th>
                     <th className="erp-col-num">Qty</th>
                     <th className="erp-col-price">Price</th>
@@ -836,7 +871,7 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
                 <tbody>
                   {(orderItems || []).length === 0 ? (
                     <tr>
-                      <td colSpan={5}>
+                      <td colSpan={6}>
                         No items on this order
                       </td>
                     </tr>
@@ -858,6 +893,11 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
                           })()}
                         </td>
                         <td>{line.item_status}</td>
+                        <td>{line.special_instructions || line.customer_complaint ? (
+                          <button type="button" onClick={() => setNotesItemId(line.id)} style={{ color: line.customer_complaint ? "#b91c1c" : "#087e88", background: "none", border: 0, cursor: "pointer", textDecoration: "underline", font: "inherit" }}>
+                            {line.customer_complaint ? "View complaint" : "View notes"}
+                          </button>
+                        ) : "—"}</td>
                         <td>{line.serving_size}</td>
                         <td className="erp-col-num">
                           {line.quantity}
@@ -889,6 +929,29 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
         </div>
       )}
 
+      <Modal title={notesItemId === "all-complaints" ? "Customer Complaints" : "Item Notes"} open={notesItemId !== null} onCancel={() => setNotesItemId(null)} footer={null}>
+        {(() => {
+          if (notesItemId === "all-complaints") {
+            const complaints = (orderItems || []).filter(row => row.customer_complaint &&
+              String(row.order_id_id ?? row.order_id) === String(recordId));
+            return complaints.length ? complaints.map(line => (
+              <section key={line.id} style={{ overflowWrap: "anywhere", borderBottom: "1px solid #e5e7eb", padding: "10px 0" }}>
+                <strong>{line.item} ({line.serving_size})</strong>
+                {line.special_instructions && <p style={{ whiteSpace: "pre-wrap" }}>Special Instructions: {line.special_instructions}</p>}
+                <p style={{ color: "#b91c1c", whiteSpace: "pre-wrap" }}>{line.customer_complaint}</p>
+                {renderAdjustment(line)}
+              </section>
+            )) : <p>Loading complaint details or no complaints available.</p>;
+          }
+          const line = (orderItems || []).find(row => row.id === notesItemId);
+          if (!line) return null;
+          return <div style={{ overflowWrap: "anywhere" }}>
+            <p><strong>{line.item} ({line.serving_size})</strong></p>
+            {line.special_instructions && <section><strong>Special Instructions</strong><p style={{ whiteSpace: "pre-wrap" }}>{line.special_instructions}</p></section>}
+            {line.customer_complaint && <section><strong style={{ color: "#b91c1c" }}>Customer Complaint</strong><p style={{ whiteSpace: "pre-wrap" }}>{line.customer_complaint}</p>{renderAdjustment(line)}</section>}
+          </div>;
+        })()}
+      </Modal>
       <Modal
         animationType="slide"
         transparent={true}

@@ -13,7 +13,7 @@ import Header from './components/Header/Header';
 import { useApp } from './Context/AppContext';
 
 const Dashboard = lazy(() => import('./pages/Home/user_interface/containers/Dashboard'));
-const OwnerDashboard = lazy(() => import('./pages/OwnerDashboard/OwnerDashboard'));
+const OwnerDashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const Billing = lazy(() => import('./pages/Billing/user_interface/containers/Billing'));
 const QRCode = lazy(() => import('./pages/Home/user_interface/containers/QRcode'));
 const Kot = lazy(() => import('./pages/Kot/user_interface/containers/Kot'));
@@ -49,7 +49,9 @@ const ReservationForm = lazy(() => import('./pages/TableReservation/user_interfa
 const ReservationList = lazy(() => import('./pages/TableReservation/user_interface/containers/ReservationList'));
 const OfferItem = lazy(() => import('./pages/BannerOffer/user_interface/containers/OfferItem'));
 const Expenses = lazy(() => import('./pages/Expenses/Expenses'));
+const CashHandover = lazy(() => import('./pages/CashHandover/CashHandover'));
 const Workforce = lazy(() => import('./pages/Workforce/Workforce'));
+const BulkMessaging = lazy(() => import('./pages/BulkMessaging/BulkMessaging'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal/StaffPortal'));
 
 function PageLoading() {
@@ -63,15 +65,18 @@ function PageLoading() {
 function App() {
   const { tokenExist } = useApp();
   const location = useLocation();
-  const staffPage = ['/StaffLogin', '/StaffPortal', '/WaiterLogin'].includes(location.pathname);
+  const staffActive = Boolean(sessionStorage.getItem('restroStaffSession'));
+  const staffPage = ['/StaffLogin', '/StaffPortal', '/WaiterLogin'].includes(location.pathname) || (['/Dashboard', '/Order', '/Attendance', '/MyLeaves', '/MyCash', '/Expenses', '/notification'].includes(location.pathname) && staffActive && !tokenExist);
   const authPage = ['/Login', '/Forget'].includes(location.pathname);
   const showAdminShell = !staffPage && !authPage && Boolean(tokenExist);
-  const staffActive = Boolean(sessionStorage.getItem('restroStaffSession'));
   const [planReady, setPlanReady] = useState(false);
 
-  useOrderLive(Boolean(tokenExist && hasFeature('order')));
+  // StaffPortal owns its staff-authenticated SSE connection.
+  // Do not also start the admin SSE listener on staff routes.
+  useOrderLive(Boolean(!staffPage && tokenExist && planReady && (hasFeature('order') || hasFeature('staff') || hasFeature('bulk_messaging') || hasFeature('cash_handover') || hasFeature('reservation'))));
 
   useEffect(() => {
+    setPlanReady(false);
     if (!tokenExist) return undefined;
 
     let cancelled = false;
@@ -81,7 +86,7 @@ function App() {
 
       if (Array.isArray(list)) {
         storeFeatures(list);
-      } else if (!localStorage.getItem('planFeatures')) {
+      } else {
         storeFeatures(['menu', 'whatsapp', 'social', 'admin']);
       }
 
@@ -98,7 +103,7 @@ function App() {
     };
   }, [tokenExist]);
 
-  if (!staffPage && tokenExist && !localStorage.getItem('planFeatures') && !planReady) {
+  if (!staffPage && tokenExist && !planReady) {
     return <PageLoading />;
   }
 
@@ -124,7 +129,7 @@ function App() {
               tokenExist
                 ? <Navigate to={signedInHome} replace />
                 : staffActive
-                  ? <Navigate to="/StaffPortal" replace />
+                  ? <Navigate to="/Dashboard" replace />
                   : <Navigate to="/Login" replace />
             }
           />
@@ -139,6 +144,13 @@ function App() {
           <Route path="/WaiterLogin" element={<Navigate to="/StaffLogin" replace />} />
           <Route path="/StaffLogin" element={<StaffPortal />} />
           <Route path="/StaffPortal" element={<StaffPortal />} />
+          {staffPage && location.pathname === "/Dashboard" && <Route path="/Dashboard" element={<StaffPortal />} />}
+          {staffPage && location.pathname === "/Order" && <Route path="/Order" element={<StaffPortal />} />}
+          {staffPage && location.pathname === "/Attendance" && <Route path="/Attendance" element={<StaffPortal />} />}
+          {staffPage && location.pathname === "/MyLeaves" && <Route path="/MyLeaves" element={<StaffPortal />} />}
+          {staffPage && location.pathname === "/MyCash" && <Route path="/MyCash" element={<StaffPortal />} />}
+          {staffPage && location.pathname === "/Expenses" && <Route path="/Expenses" element={<StaffPortal />} />}
+          {staffPage && location.pathname === '/notification' && <Route path='/notification' element={<StaffPortal />} />}
           <Route path="/kot" element={allow('order', <Kot />)} />
           <Route path="/Billing" element={allow('order', <Billing />)} />
         </Routes>
@@ -150,6 +162,7 @@ function App() {
             <Routes>
               <Route path="/Dashboard" element={allow('admin', <OwnerDashboard />)} />
               <Route path="/Floor" element={allow('order', <Dashboard />)} />
+              <Route path='/BulkMessaging' element={allow('bulk_messaging', <BulkMessaging />)} />
               <Route path="/notification" element={requireLogin(<Notification />)} />
               <Route path="/Reports" element={allow('report', <ReportsHome />)} />
               <Route path="/NewOrderReport" element={allow('report', <NewOrderReport />)} />
@@ -164,7 +177,7 @@ function App() {
               <Route path="/CategoryForm" element={requireLogin(<CategoryForm />)} />
               <Route path="/Item" element={requireLogin(<Item />)} />
               <Route path="/editItemForm" element={requireLogin(<EditItemForm />)} />
-              <Route path="/SettingForm" element={requireLogin(<SettingForm />)} />
+              <Route path="/SettingForm" element={allow('admin', <SettingForm />)} />
               <Route path="/Discount" element={allow('discount', <DiscountSetup />)} />
               <Route path="/Loyalty" element={allow('loyalty', <LoyaltySetup />)} />
               <Route path="/FooterDescription" element={requireLogin(<FooterDescription />)} />
@@ -195,7 +208,8 @@ function App() {
               <Route path="/ReservationList" element={allow('reservation', <ReservationList />)} />
               <Route path="/OfferItem" element={requireLogin(<OfferItem />)} />
               <Route path="/Expenses" element={allow('expense', <Expenses />)} />
-              <Route path="/Workforce" element={requireLogin(<Workforce />)} />
+              <Route path="/CashHandover" element={allow('cash_handover', <CashHandover />)} />
+              <Route path="/Workforce" element={allow('staff', <Workforce />)} />
             </Routes>
           </Suspense>
         </Header>
