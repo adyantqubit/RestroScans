@@ -2,13 +2,14 @@ import React, { useContext, useEffect, useState } from 'react'
 import style from '../style/cart.module.css'
 import { GlobalContext } from '../../../../context/Context'
 import { useNavigate } from 'react-router-dom'
-import config from '../../../../config/config'
+import { assetUrl, mediaUrl } from '../../../../config/config'
 import PopupDetail from '../../../Menu/user_interface/components/PopupDetail'
 import CustomerDetailsForm from '../../../Customer/user_interface/components/CustomerDetailsForm'
 import secureLocalStorage from "react-secure-storage";
 import { updateOrdersApi, decreaseCartLine, cartSubtotal, plateLabel, removeCartLine, orderUpdatePayload } from '../../services/cartService';
 import vegIcon from '../../../../images/veg_icon.png'
 import nonVegIcon from '../../../../images/nonveg_icon.png'
+import nodataImg from '../../../../images/not_offer.png'
 import { BiArrowBack } from 'react-icons/bi'
 import { TenantValidate } from '../../../../components/Validators/ConfirmTenant'
 import empty_cart_img from "../../../../images/empty_cart_img.png"
@@ -99,12 +100,12 @@ const Cart = () => {
 
             <div className={style.imgContainer}>
               {item.best ? <div className={style.ribbon}>Best Seller</div> : null}
-              <img alt="" src={config.siteURL + item.icon} className={style.img} />
+              <img alt="" src={mediaUrl(item.icon) || assetUrl(nodataImg)} className={style.img} />
               {item.item_type == "Veg" ?
-                <img alt="" src={vegIcon} className={style.type_img} />
+                <img alt="" src={assetUrl(vegIcon)} className={style.type_img} />
                 :
                 item.item_type == "Other" ? null :
-                  <img alt="" src={nonVegIcon} className={style.type_img} />}
+                  <img alt="" src={assetUrl(nonVegIcon)} className={style.type_img} />}
             </div>
             <div className={style.infomation}>
 
@@ -196,7 +197,7 @@ function BlankPage() {
 
       <div className={style.blankPageContainer}>
         <div className={style.blankImgContainer}>
-          <img alt="" src={blankCart} className={style.blankImg} />
+          <img alt="" src={assetUrl(blankCart)} className={style.blankImg} />
           {/* End of modified  */}
         </div>
         <div className={style.blankText} style={{ color: colors.subHeadingColor }}>

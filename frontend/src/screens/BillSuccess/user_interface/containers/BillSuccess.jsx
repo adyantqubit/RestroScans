@@ -5,6 +5,7 @@ import { Button, message } from "antd";
 import { GlobalContext } from "../../../../context/Context";
 import { useNavigate} from "react-router-dom";
 import '../style/BillSuccess.css';
+import { assetUrl } from "../../../../config/config";
 import enjoyYourMealImg1 from "../../../../images/enjoyYourMealImg1.jpg";
 import { CheckCircleOutlined } from '@ant-design/icons';
 import { useBillSuccessState } from "../../usestate/billSuccessState";
@@ -53,7 +54,7 @@ export default function BillSuccess() {
     return (
         <>
             <div className='bill-success-container'>
-            <img src={enjoyYourMealImg1} style={{ width: '100%', height: '100%' }} alt="no img"></img>
+            <img src={assetUrl(enjoyYourMealImg1)} style={{ width: '100%', height: '100%' }} alt="no img"></img>
             </div>
 
             <div className='bill_success_btn_container'>

@@ -23,6 +23,7 @@ export default function SettingForm() {
     sgst: '',
     gstin: '',
     fssaino: '',
+    bill_paper: '80mm',
   });
   const [upiForm, setUpiForm] = useState({ upi_id: '', payee_name: '', is_enabled: false });
   const [upiError, setUpiError] = useState('');
@@ -49,6 +50,7 @@ export default function SettingForm() {
         sgst: setting.sgst ?? '',
         gstin: setting.gstin || '',
         fssaino: setting.fssaino || '',
+        bill_paper: setting.bill_paper === 'a4' ? 'a4' : '80mm',
       });
     });
   }, []);
@@ -142,6 +144,7 @@ export default function SettingForm() {
         sgst,
         gstin: form.gstin.trim(),
         fssaino: form.fssaino.trim(),
+        bill_paper: form.bill_paper === 'a4' ? 'a4' : '80mm',
         ...(showWhatsapp
           ? {
             whatsapp_number: form.whatsapp_number
@@ -425,6 +428,23 @@ export default function SettingForm() {
                 />
                 Guests can order a half portion
               </label>
+
+              <div className={style.field}>
+                <label className="opt" htmlFor="bill-paper">
+                  Invoice print size
+                </label>
+                <select
+                  id="bill-paper"
+                  value={form.bill_paper}
+                  onChange={(event) => setField('bill_paper', event.target.value)}
+                >
+                  <option value="80mm">80 mm thermal roll</option>
+                  <option value="a4">Wider page (A4)</option>
+                </select>
+                <p className={style.help}>
+                  80 mm matches a receipt printer. Wider uses an A4 page for Get Bill.
+                </p>
+              </div>
 
               <div className={style.field}>
                 <label className="opt" htmlFor="cgst">

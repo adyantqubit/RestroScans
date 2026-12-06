@@ -10,13 +10,22 @@ def money(value):
 
 
 def parse_discount(raw):
-    """Offer.discount is free text (e.g. "10"); anything unparsable counts as no discount."""
+    """Offer.discount is free text (e.g. "10" or "10%"). Anything unparsable is no discount.
+
+    A banner cannot take more than the whole line, so values above 100 count as 100.
+    """
     if raw in (None, ''):
         return 0.0
+    text = str(raw).strip().rstrip('%').strip()
     try:
-        return float(raw)
+        value = float(text)
     except (TypeError, ValueError):
         return 0.0
+    if value < 0:
+        return 0.0
+    if value > 100:
+        return 100.0
+    return value
 
 
 def offer_discount_for_item(item_id):
@@ -37,4 +46,4 @@ def unit_price(item, serving_size):
 
 def line_price(unit, quantity, discount):
     gross = float(unit) * float(quantity)
-    return gross - float(gross / 100) * float(discount)
+    return money(gross - float(gross / 100) * float(discount))

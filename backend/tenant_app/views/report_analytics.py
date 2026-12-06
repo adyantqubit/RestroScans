@@ -1,9 +1,10 @@
 from datetime import datetime, timedelta
-from decimal import Decimal
+from django.db.models import Count, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from ..models import (Order, OrderItem, RestaurantExpense, StaffPayroll, StaffSalaryPayment, StaffSalaryAdvance, Reservation, CustomerDetail)
+from ..models import (Order, OrderItem, RestaurantExpense, StaffSalaryPayment, StaffSalaryAdvance, Reservation)
 
 MODULES = ('orders', 'revenue', 'items', 'expenses', 'payroll', 'customers', 'reservations')
 
@@ -21,7 +22,7 @@ def collect(start, end, module):
             ref = o.order_id or str(o.pk)
             if module in ('all', 'orders'):
                 rows.append(make_row('orders', o.date.date(), ref, o.order_status, o.final_amount, f'Table {o.table_number} | Payment: {o.payment_status}', ref))
-            if module in ('all', 'revenue') and o.payment_status == 'Completed':
+            if module in ('all', 'revenue') and o.payment_status in ('Completed', 'Paid'):
                 rows.append(make_row('revenue', o.date.date(), ref, o.payment_mode or 'Other', o.final_amount, 'Completed payment (grouped by order date)', ref))
     if module in ('all', 'items'):
         for item in OrderItem.objects.filter(date__date__gte=start, date__date__lte=end).select_related('order_id').order_by('-date').iterator():
@@ -43,14 +44,86 @@ def collect(start, end, module):
         # Customer records do not have a reliable created_at field: derive activity from orders.
         for o in Order.objects.filter(date__date__gte=start, date__date__lte=end).select_related('customer_id').order_by('-date').iterator():
             c = o.customer_id
-            rows.append(make_row('customers', o.date.date(), getattr(c, 'last_customer_name', '') or getattr(c, 'contact_number', '') or f'Customer {c.pk}', 'Paid' if o.payment_status == 'Completed' else 'Unpaid', o.final_amount if o.payment_status == 'Completed' else 0, o.order_id, f'CUS-{c.pk}'))
+            settled = o.payment_status in ('Completed', 'Paid')
+            rows.append(make_row('customers', o.date.date(), getattr(c, 'last_customer_name', '') or getattr(c, 'contact_number', '') or f'Customer {c.pk}', 'Paid' if settled else 'Unpaid', o.final_amount if settled else 0, o.order_id, f'CUS-{c.pk}'))
     if module in ('all', 'reservations'):
         for r in Reservation.objects.filter(date__gte=start, date__lte=end).order_by('-date').iterator():
             rows.append(make_row('reservations', r.date, r.name or r.contact_number, r.reservation_status, 0, f'Table {r.table_number} | Guests: {r.number_of_person}', f'RES-{r.pk}'))
     return rows
 
+def money(value):
+    return round(float(value or 0), 2)
+
+def summarize(start, end):
+    """Period snapshot for the MIS header. Amounts are not mixed inside the register."""
+    orders = Order.objects.filter(date__date__gte=start, date__date__lte=end)
+    paid = orders.filter(payment_status__in=('Completed', 'Paid'))
+    paid_totals = paid.aggregate(sales=Sum('final_amount'), cgst=Sum('cgst'), sgst=Sum('sgst'), bills=Count('id'))
+    pending = orders.exclude(order_status='Cancelled').exclude(payment_status__in=('Completed', 'Paid')).aggregate(amount=Sum('final_amount'), bills=Count('id'))
+    expense_total = RestaurantExpense.objects.filter(expense_date__gte=start, expense_date__lte=end).aggregate(amount=Sum('amount'))['amount']
+    salary = StaffSalaryPayment.objects.filter(payment_date__gte=start, payment_date__lte=end).aggregate(amount=Sum('amount'))['amount']
+    advances = StaffSalaryAdvance.objects.filter(date__gte=start, date__lte=end).aggregate(amount=Sum('amount'))['amount']
+    payroll = money(salary) + money(advances)
+    sales = money(paid_totals['sales'])
+    tax = money(paid_totals['cgst']) + money(paid_totals['sgst'])
+    modes = [
+        {'name': row['payment_mode'] or 'Other', 'amount': money(row['amount']), 'count': row['bills']}
+        for row in paid.values('payment_mode').annotate(amount=Sum('final_amount'), bills=Count('id')).order_by('-amount')
+    ]
+    items = OrderItem.objects.filter(date__date__gte=start, date__date__lte=end).exclude(item_status='Cancelled')
+    top_items = [
+        {'name': row['item'] or 'Item', 'quantity': row['quantity'] or 0, 'amount': money(row['amount'])}
+        for row in items.values('item').annotate(quantity=Sum('quantity'), amount=Sum('price')).order_by('-amount')[:8]
+    ]
+    sales_by_day = {}
+    for row in paid.annotate(day=TruncDate('date')).values('day').annotate(amount=Sum('final_amount'), bills=Count('id')):
+        if row['day']:
+            sales_by_day[row['day']] = (money(row['amount']), row['bills'] or 0)
+    spent_by_day = {
+        row['expense_date']: money(row['amount'])
+        for row in RestaurantExpense.objects.filter(expense_date__gte=start, expense_date__lte=end).order_by().values('expense_date').annotate(amount=Sum('amount'))
+        if row['expense_date']
+    }
+    days = []
+    cursor = start
+    while cursor <= end:
+        collected, paid_bills = sales_by_day.get(cursor, (0, 0))
+        days.append({
+            'date': cursor.isoformat(),
+            'sales': collected,
+            'bills': paid_bills,
+            'expenses': spent_by_day.get(cursor, 0),
+        })
+        cursor += timedelta(days=1)
+    reservations = Reservation.objects.filter(date__gte=start, date__lte=end)
+    reservation_rows = {row['reservation_status']: row['bills'] for row in reservations.values('reservation_status').annotate(bills=Count('id'))}
+    bills = paid_totals['bills'] or 0
+    return {
+        'orders': orders.count(),
+        'paid_orders': bills,
+        'cancelled_orders': orders.filter(order_status='Cancelled').count(),
+        'sales': sales,
+        'tax': round(tax, 2),
+        'pending_bills': pending['bills'] or 0,
+        'pending_amount': money(pending['amount']),
+        'average_bill': round(sales / bills, 2) if bills else 0,
+        'expenses': money(expense_total),
+        'payroll': payroll,
+        'net': round(sales - money(expense_total) - payroll, 2),
+        'payment_modes': modes,
+        'top_items': top_items,
+        'reservations': reservations.count(),
+        'reservations_pending': reservation_rows.get('Pending', 0),
+        'reservations_confirmed': reservation_rows.get('Confirm', 0) + reservation_rows.get('Confirmed', 0),
+        'days': days,
+    }
+
 class ReportAnalyticsAPI(APIView):
     def get(self, request, tenant):
+        from .workforce import require_staff_permission
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         today = timezone.localdate()
         try:
             start = datetime.strptime(request.query_params.get('start', str(today.replace(day=1))), '%Y-%m-%d').date()
@@ -90,6 +163,6 @@ class ReportAnalyticsAPI(APIView):
             page = max(1, int(request.query_params.get('page', 1)))
         except ValueError:
             page = 1
-        page_size = 5
+        page_size = 25
         page = min(page, max(1, (count+page_size-1)//page_size))
-        return Response({'module': module, 'source': source, 'start': str(start), 'end': str(end), 'total': count, 'breakdown': breakdown, 'rows': rows[(page-1)*page_size:page*page_size], 'page': page, 'page_size': page_size, 'pages': max(1, (count+page_size-1)//page_size)})
+        return Response({'module': module, 'source': source, 'start': str(start), 'end': str(end), 'summary': summarize(start, end), 'total': count, 'breakdown': breakdown, 'rows': rows[(page-1)*page_size:page*page_size], 'page': page, 'page_size': page_size, 'pages': max(1, (count+page_size-1)//page_size)})

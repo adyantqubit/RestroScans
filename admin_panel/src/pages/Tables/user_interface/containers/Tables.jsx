@@ -704,7 +704,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { QRCode } from 'react-qrcode-logo';
 import { listRestaurantFloors, createRestaurantFloor, deleteRestaurantFloor } from '../../api/tablesApi';
-import siteConfig from '../../../../config/config';
+import siteConfig, { customerSiteUrl } from '../../../../config/config';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../../../Context/AppContext';
 import { loadDashboard } from '../../../Home/services/homeService';
@@ -738,10 +738,10 @@ function getFloorNumber(name) {
 function getCustomerMenuOrigin() {
   const tenant = window.location.hostname.split('.')[0];
   const template = process.env.REACT_APP_CUSTOMER_MENU_URL || process.env.REACT_APP_CUSTOMER_SITE_URL_TEMPLATE;
-  if (template) {
-    try { return new URL(template.replace(/\{tenant\}/gi, tenant)).origin; } catch (error) { /* use fallback */ }
-  }
-  return `${window.location.protocol}//${window.location.hostname}:3000`;
+  const candidate = template
+    ? template.replace(/\{tenant\}/gi, tenant)
+    : customerSiteUrl(tenant);
+  try { return new URL(candidate).origin; } catch (error) { return window.location.origin; }
 }
 
 function TableFloor() {

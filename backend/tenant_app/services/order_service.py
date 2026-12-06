@@ -34,7 +34,10 @@ def _cart_items(cart_lines):
     missing = [line['id'] for line in cart_lines if str(line['id']) not in found]
     if missing:
         raise Item.DoesNotExist(f'Items not found: {missing}')
-    if any(not found[str(line['id'])].kitchen_available for line in cart_lines):
+    if any(
+        not found[str(line['id'])].is_active or not found[str(line['id'])].kitchen_available
+        for line in cart_lines
+    ):
         raise ValidationError('One or more menu items are currently unavailable.')
     return {line['id']: found[str(line['id'])] for line in cart_lines}
 
@@ -88,7 +91,7 @@ def _new_item_row(order, item, cart, serving_size):
     return {
         'item_id': item.id,
         'order_id': order.id,
-        'item': cart['name'],
+        'item': (cart.get('name') or item.name or '').strip() or item.name,
         'serving_size': serving_size,
         'quantity': cart['quantity'],
         'price': cart_line_price(item, serving_size, cart['quantity']),

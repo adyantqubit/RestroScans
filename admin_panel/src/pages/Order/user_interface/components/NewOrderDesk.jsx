@@ -225,18 +225,17 @@ export default function NewOrderDesk({ onBack, staffSession = null, selectedTabl
         </div>
         {staffSession ? (
           <details className={style.customerDetails}>
-            <summary>Customer details <span>(optional)</span></summary>
+            <summary>Customer details</summary>
             <div className={style.field}>
-              <label className="opt" htmlFor="order-name">Customer name</label>
+              <label htmlFor="order-name">Customer name</label>
               <input id="order-name" value={desk.customer.name} onChange={(event) => desk.setCustomer({ ...desk.customer, name: event.target.value })} />
             </div>
             <div className={style.field}>
-              <label className="opt" htmlFor="order-phone">Phone</label>
+              <label htmlFor="order-phone">Phone</label>
               <input
                 id="order-phone"
                 inputMode="numeric"
                 value={desk.customer.contact}
-                placeholder="Optional"
                 onChange={(event) => {
                   const value = event.target.value;
                   if (value === '' || /^\d+$/.test(value)) {
@@ -253,16 +252,15 @@ export default function NewOrderDesk({ onBack, staffSession = null, selectedTabl
         ) : (
           <>
             <div className={style.field}>
-              <label className="opt" htmlFor="order-name">Customer name</label>
+              <label htmlFor="order-name">Customer name</label>
               <input id="order-name" value={desk.customer.name} onChange={(event) => desk.setCustomer({ ...desk.customer, name: event.target.value })} />
             </div>
             <div className={style.field}>
-              <label className="opt" htmlFor="order-phone">Phone</label>
+              <label htmlFor="order-phone">Phone</label>
               <input
                 id="order-phone"
                 inputMode="numeric"
                 value={desk.customer.contact}
-                placeholder="Optional"
                 onChange={(event) => {
                   const value = event.target.value;
                   if (value === '' || /^\d+$/.test(value)) {

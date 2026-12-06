@@ -4,6 +4,7 @@ export function useTodayOrderState() {
   const [selectedPaymentStatus, setSelectedPaymentStatus] = useState("");
   const [selectedOrderStatus, setSelectedOrderStatus] = useState("");
   const [todaysPendingOrder, setPendingOrders] = useState(null);
+  const [todaysCookedOrder, setCookedOrders] = useState(null);
   const [todaysCompletedOrder, setCompletedOrders] = useState(null);
   const [newlyPlaced, setNewlyPlacedOrders] = useState(null);
   const [todaysServedOrder, setServedOrder] = useState(null);
@@ -25,6 +26,8 @@ export function useTodayOrderState() {
     setSelectedOrderStatus,
     todaysPendingOrder,
     setPendingOrders,
+    todaysCookedOrder,
+    setCookedOrders,
     todaysCompletedOrder,
     setCompletedOrders,
     newlyPlaced,

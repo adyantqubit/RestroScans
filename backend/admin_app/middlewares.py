@@ -18,10 +18,10 @@ from django.http import JsonResponse
 from tenant_schemas.middleware import BaseTenantMiddleware
 from tenant_schemas.utils import get_public_schema_name
 
-from admin_app.authentication import staff_identity_for_tenant
+from admin_app.authentication import ROLE_WAITER, staff_identity_for_tenant
 from common.request_context import clear_actor, set_actor
 from common.tenant_resolution import is_private_address, tenant_cache_key, tenant_slug_from_host
-from tenant_app.access import requires_staff_token
+from tenant_app.access import requires_staff_token, waiter_may_call
 
 logger = logging.getLogger('custom_logger')
 API_PREFIX = '/api/v1/'
@@ -60,6 +60,8 @@ class MutitenantMiddleware(BaseTenantMiddleware):
             identity = staff_identity_for_tenant(bearer_token(request), getattr(tenant, 'schema_name', None))
             if identity is None:
                 return _error('Your session has expired. Please sign in again.', 401)
+            if identity.role == ROLE_WAITER and not waiter_may_call(request.path_info):
+                return _error('This action is limited to the restaurant admin.', 403)
             request.staff = identity
             request.staff_user_id = identity.user_id
             set_actor(f'{identity.role}:{identity.user_id}')
@@ -121,6 +123,10 @@ class MutitenantMiddleware(BaseTenantMiddleware):
             if tenant is None:
                 return _error('Unknown restaurant.', 404)
             request._resolved_slug = tenant.schema_name
+            return None
+
+        # EventSource cannot send X-Tenant. A signed ticket in the query names the restaurant.
+        if path.startswith(API_PREFIX) and path.rstrip('/').endswith('/order-events/stream'):
             return None
 
         if path.startswith(API_PREFIX) and not path.startswith(f'{API_PREFIX}admin/'):

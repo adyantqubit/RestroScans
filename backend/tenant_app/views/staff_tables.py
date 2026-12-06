@@ -42,25 +42,28 @@ class StaffTableDashboardAPI(APIView):
             active.setdefault(order.dining_table_id, {'id': order.id, 'order_id': order.order_id, 'status': order.order_status, 'date': timezone.localtime(order.date).isoformat()})
         result = []
         for t in tables:
-            status = 'unavailable' if not t.is_active or t.staff_status == 'unavailable' else 'occupied' if t.id in active else 'available'
+            status = 'unavailable' if not t.is_active or t.staff_status == 'unavailable' else 'occupied' if t.id in active else 'reserved' if t.staff_status == 'reserved' else 'available'
             result.append({'id': t.id, 'name': t.name, 'floor_id': t.floor_id, 'floor_name': t.floor.name if t.floor_id else 'Ground Floor', 'seats': t.seats, 'status': status, 'order': active.get(t.id)})
         return Response({'floors': floors, 'tables': result, 'employee': {'id': employee['id'], 'name': employee['name']}, 'unavailable_items': list(Item.objects.filter(is_active=True, kitchen_available=False).values('id', 'name'))})
 
+    @transaction.atomic
     def post(self, request):
         employee = self._staff(request)
         if not employee:
             return Response({'error': 'Staff login and order-enabled restaurant plan required.'}, status=403)
         action = request.data.get('action')
-        table = DiningTable.objects.select_related('floor').filter(pk=request.data.get('table_id')).first()
+        table = DiningTable.objects.select_for_update(of=('self',)).select_related('floor').filter(pk=request.data.get('table_id')).first()
         if not table or not table.is_active or (table.floor_id and not table.floor.is_active):
             return Response({'error': 'Table is not available.'}, status=400)
         open_order = Order.objects.filter(dining_table=table).exclude(order_status__in=['Completed', 'Cancelled', 'Delivered']).exclude(payment_status__in=['Completed', 'Paid']).exists()
         if action == 'status':
             state = request.data.get('status')
-            if state not in ('available', 'occupied', 'unavailable'):
+            if state not in ('available', 'occupied', 'unavailable', 'reserved'):
                 return Response({'error': 'Invalid table status.'}, status=400)
             if state != 'occupied' and open_order:
                 return Response({'error': 'Finish the existing order/payment before releasing this table.'}, status=409)
+            if state == 'reserved' and table.staff_status == 'unavailable':
+                return Response({'error': 'Enable this table before reserving it.'}, status=409)
             table.staff_status = state
             table.save(update_fields=['staff_status'])
             try:

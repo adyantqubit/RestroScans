@@ -49,15 +49,15 @@ export default function LoginBackgroundSettings() {
       setImage("");
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
-      setMessage("Photo removed.");
+      setMessage("Photo removed. Login will use the RestroScans background.");
     } catch (error) {
       setMessage(error.response?.data?.error || "Unable to remove photo.");
     } finally { setBusy(false); }
   }
   return <section style={{ background: "#fff", padding: 24, border: "1px solid #e2e8f0", borderRadius: 16, marginTop: 20 }}>
     <h2>Login Page Background</h2>
-    <p>Upload a restaurant photo for both Admin and Staff login pages. Your photo is saved in this restaurant's database.</p>
-    {image ? <img src={image} alt="Saved login background" style={{ width: "100%", maxWidth: 520, maxHeight: 260, objectFit: "cover", borderRadius: 12 }} /> : <p>No photo saved yet.</p>}
+    <p>Upload a restaurant photo for both Admin and Staff login pages. Until you do, those screens use the RestroScans background. Your photo is saved in this restaurant's database.</p>
+    {image ? <img src={image} alt="Saved login background" style={{ width: "100%", maxWidth: 520, maxHeight: 260, objectFit: "cover", borderRadius: 12 }} /> : <p>No photo saved yet. Login is using the RestroScans background.</p>}
     <form onSubmit={upload} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
       <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} required />
       <button type="submit" disabled={busy || !file} style={{ background: "#078c96", color: "#fff", border: 0, borderRadius: 8, padding: "11px 16px", cursor: "pointer" }}>{busy ? "Saving..." : "Upload Background"}</button>

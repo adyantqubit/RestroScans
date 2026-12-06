@@ -6,6 +6,7 @@ import { homePath } from "../../../../plans";
 import { loadDiningTables } from "../../../Tables/services/tablesService";
 import { saveReservation } from "../../services/tableReservationService";
 import style from "../style/book.module.css";
+import { IndiaDateInput } from "../../../../utils/indiaDate";
 
 function clockValue(value) {
   return value ? String(value).slice(0, 5) : "";
@@ -171,7 +172,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
       </div>
       <div className={style.field}>
         <label className="req" htmlFor="booking-date">Date</label>
-        <input id="booking-date" type="date" value={form.date || ""} onChange={(event) => setField("date", event.target.value)} />
+        <IndiaDateInput id="booking-date" value={form.date || ""} onChange={(value) => setField("date", value)} label="Booking date" />
       </div>
       <div className={style.field}>
         <label className="req" htmlFor="booking-time">Time</label>

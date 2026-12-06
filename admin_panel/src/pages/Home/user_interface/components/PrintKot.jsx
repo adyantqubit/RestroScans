@@ -228,9 +228,7 @@ export function PrintKot(order_detail,order_item,restroDetail,gstFssai) {
             </div>
             <hr />
             <div class="inLineContainer">
-                <div class="column1"><div class="label1"><div style={{ width: "90%" }}>Date</div><div>:</div>  </div><div class="text">${new Date(
-        kotData.order.date
-    ).toLocaleDateString("en-GB")}</div></div>
+                <div class="column1"><div class="label1"><div style={{ width: "90%" }}>Date</div><div>:</div>  </div><div class="text">${ExtractDateTime(kotData.order.date).date}</div></div>
                 <div class="column1"><div class="label"><div style={{ width: "90%" }}>Time</div><div>:</div> </div><div class="text"> ${ExtractDateTime(kotData.order.date).time}</div></div>
             </div>
             <div class="inLineContainer">

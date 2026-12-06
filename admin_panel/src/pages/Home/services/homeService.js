@@ -92,9 +92,11 @@ export function createStaffOrder(formData, tenantId) {
 }
 
 export function slipDateTime(format) {
+  const raw = String(format || '');
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
   return {
-    date: format?.substring(0, 10),
-    time: format?.substring(11, 19),
+    date: iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : raw.substring(0, 10),
+    time: raw.substring(11, 19),
   };
 }
 

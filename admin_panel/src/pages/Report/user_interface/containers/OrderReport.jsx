@@ -7,6 +7,7 @@ import 'react-calendar/dist/Calendar.css';
 import { AiFillCalendar, AiOutlineCalendar, AiOutlineClose, AiOutlineSortAscending } from 'react-icons/ai';
 import "../style/checkbox.scss"
 import { loadOrderReport, monthDateRange, weekDateRange, yearDateRange, todayDateRange } from '../../services/reportService';
+import { formatInDate } from '../../../../utils/indiaDate';
 import { useApp } from '../../../../Context/AppContext';
 import { useOrderReportState } from "../../usestate/orderReportState";
 
@@ -116,8 +117,8 @@ const OrderReport = () => {
                             <div className={style.label}>Date To :</div>
                         </div>
                         <div className={style.fromDate}>
-                            <div className={style.datepicker1}><DatePicker calendarClassName={style.calendar} className={style.dateInput} calendarIcon={<AiOutlineCalendar />} clearIcon={<AiOutlineClose />} onChange={onChangeFrom} value={fromDate} /></div>
-                            <div className={style.datepicker1}><DatePicker calendarClassName={style.calendar} className={style.dateInput} calendarIcon={<AiOutlineCalendar />} clearIcon={<AiOutlineClose />} onChange={onChangeTo} value={toDate} /></div>
+                            <div className={style.datepicker1}><DatePicker format="dd/MM/yyyy" calendarClassName={style.calendar} className={style.dateInput} calendarIcon={<AiOutlineCalendar />} clearIcon={<AiOutlineClose />} onChange={onChangeFrom} value={fromDate} /></div>
+                            <div className={style.datepicker1}><DatePicker format="dd/MM/yyyy" calendarClassName={style.calendar} className={style.dateInput} calendarIcon={<AiOutlineCalendar />} clearIcon={<AiOutlineClose />} onChange={onChangeTo} value={toDate} /></div>
                         </div>
                     </div>
                     <div className={style.quickSelectConatiner}>
@@ -175,7 +176,7 @@ const OrderReport = () => {
                                             <div className={style.columnData2}>{item.total}</div>
                                             <div className={style.columnData8}>{item.order_id}</div>
                                             <div className={style.columnData3}>{item.cgst + item.sgst}</div>
-                                            <div className={style.columnData4}>{new Date(item.date).toLocaleDateString() }</div>
+                                            <div className={style.columnData4}>{formatInDate(item.date)}</div>
                                             <div className={style.columnData5}>{item.manual_discount}</div>
                                             <div className={style.columnData8}>{item.loyality_point_price}</div>
                                             <div className={style.columnData6}>{item.payment_status}</div>

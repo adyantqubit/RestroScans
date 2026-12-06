@@ -3,7 +3,7 @@ import { explainFailure } from '../../../../http/http_client'
 import { PrintKot } from './PrintKot'
 import PrintBill from './PrintBill'
 import { loadDashboard, saveAllOrderStatus } from '../../services/homeService'
-import { buildBulkUpdate, DEFAULT_TAB_KEY, nextServiceStep, ORDER_TABS, tabByKey } from '../../services/todayOrderRules'
+import { buildBulkUpdate, DEFAULT_TAB_KEY, nextServiceStep, ORDER_TABS, tabByKey, tabKeyForStatus } from '../../services/todayOrderRules'
 import { useApp } from '../../../../Context/AppContext'
 import "../style/checkboxNcoin.scss"
 import OrderModel from '../../../DashboardModel/user_interface/containers/OrderModel'
@@ -14,12 +14,36 @@ import BulkUpdateBar from './BulkUpdateBar'
 
 const tenantName = () => JSON.parse(localStorage.getItem("tenantInfo")).tenant_name;
 
+function boardLists(response) {
+    return [
+        response?.todays_newly_placed_orders,
+        response?.todays_pending_orders,
+        response?.todays_cooked_orders,
+        response?.todays_served_orders,
+        response?.todays_paid_orders,
+        response?.todays_completed_orders,
+        response?.todays_cancelled_orders,
+    ].filter(Array.isArray);
+}
+
+function settledOrders(response) {
+    const rows = [...(response?.todays_paid_orders || []), ...(response?.todays_completed_orders || [])];
+    const seen = new Set();
+    return rows.filter((row) => {
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return true;
+    });
+}
+
 const TodayOrder = (props) => {
     const { Message } = useApp();
 
     var {
         todaysPendingOrder,
         setPendingOrders,
+        todaysCookedOrder,
+        setCookedOrders,
         todaysCompletedOrder,
         setCompletedOrders,
         newlyPlaced,
@@ -50,13 +74,14 @@ const TodayOrder = (props) => {
         setModelVisiblity,
     } = useTodayOrderState();
 
-    if (localStorage.getItem("selectedTab") == null)
-        localStorage.setItem("selectedTab", DEFAULT_TAB_KEY);
+    if (localStorage.getItem("selectedTab") == null || localStorage.getItem("selectedTab") === "Completed")
+        localStorage.setItem("selectedTab", localStorage.getItem("selectedTab") === "Completed" ? "Paid" : DEFAULT_TAB_KEY);
 
     // The orders each tab shows, as last received from the server.
     const ordersByTab = {
         Newly_placed: newlyPlaced,
         Pending: todaysPendingOrder,
+        Cooked: todaysCookedOrder,
         Served: todaysServedOrder,
         Paid: todaysPaidOrder,
         Completed: todaysCompletedOrder,
@@ -75,23 +100,17 @@ const TodayOrder = (props) => {
             setLoading(false)
             setNewlyPlacedOrders(response.todays_newly_placed_orders);
             setPendingOrders(response.todays_pending_orders);
-            setCompletedOrders(response.todays_completed_orders);
+            setCookedOrders(response.todays_cooked_orders || []);
+            setCompletedOrders([]);
             setServedOrder(response.todays_served_orders);
-            setPaidOrder(response.todays_paid_orders);
+            setPaidOrder(settledOrders(response));
             setCancelledOrder(response.todays_cancelled_orders);
 
             setSettings(response.setting);
             setRestroDetail(response.tenant);
             setOrderItem(response.order_item);
             if (IsModalOpen && selectedOrderObject && selectedOrderObject.order_id) {
-                const lists = [
-                    response.todays_newly_placed_orders,
-                    response.todays_pending_orders,
-                    response.todays_served_orders,
-                    response.todays_paid_orders,
-                    response.todays_completed_orders,
-                    response.todays_cancelled_orders,
-                ].filter(Array.isArray);
+                const lists = boardLists(response);
                 const fresh = lists.flat().find((order) => order.order_id === selectedOrderObject.order_id);
                 if (fresh) {
                     setSelectedOrderObject({ ...fresh });
@@ -101,7 +120,7 @@ const TodayOrder = (props) => {
 
             const tab = tabByKey(localStorage.getItem("selectedTab"));
             if (tab) {
-                setSelectedOrder(response[tab.listKey])
+                setSelectedOrder(tab.key === "Paid" ? settledOrders(response) : (response[tab.listKey] || []))
                 if (tab.fade) uncheckAll({ fade: true })
             }
         }
@@ -114,18 +133,35 @@ const TodayOrder = (props) => {
             setCheckedItem(checkedItems.filter(e => e.id != data.id))
     }
 
+    function focusStatus(status) {
+        const tab = tabByKey(tabKeyForStatus(status));
+        if (!tab) return null;
+        const input = document.getElementById(tab.id);
+        if (input) input.checked = true;
+        localStorage.setItem("selectedTab", tab.key);
+        return tab;
+    }
+
     function applyBoard(r) {
         setNewlyPlacedOrders(r.todays_newly_placed_orders);
         setPendingOrders(r.todays_pending_orders);
+        setCookedOrders(r.todays_cooked_orders || []);
         setServedOrder(r.todays_served_orders);
-        setPaidOrder(r.todays_paid_orders);
+        setPaidOrder(settledOrders(r));
         setCancelledOrder(r.todays_cancelled_orders);
-        setCompletedOrders(r.todays_completed_orders);
+        setCompletedOrders([]);
         setOrderItem(r.order_items)
         const shownTab = ORDER_TABS.find(tab => document.getElementById(tab.id)?.checked)
         if (shownTab) {
-            setSelectedOrder(r[shownTab.listKey])
+            const rows = shownTab.key === "Paid" ? settledOrders(r) : (r[shownTab.listKey] || []);
+            setSelectedOrder(rows)
         }
+    }
+
+    function showBoard(r, status) {
+        const tab = status ? focusStatus(status) : null;
+        applyBoard(r);
+        uncheckAll(tab ? { fade: tab.fade } : undefined);
     }
 
     async function updateAll(status) {
@@ -134,10 +170,9 @@ const TodayOrder = (props) => {
         if (checkedItems.length > 0)
             await saveAllOrderStatus(tenantName(), data).then(r => {
                 if (r.success) {
-                    applyBoard(r)
                     checkedItems = []
                     setCheckedItem(checkedItems)
-                    uncheckAll()
+                    showBoard(r, status.order_status)
                 }
                 else {
                     Message(explainFailure(r, "Those orders were not updated."), "warning")
@@ -152,8 +187,7 @@ const TodayOrder = (props) => {
         if (!step) return
         const r = await saveAllOrderStatus(tenantName(), buildBulkUpdate([order], step.change))
         if (r.success) {
-            applyBoard(r)
-            uncheckAll()
+            showBoard(r, step.change.order_status)
         } else {
             Message(explainFailure(r, "This order was not updated."), "warning")
         }
@@ -252,6 +286,7 @@ const TodayOrder = (props) => {
                 tickedCount={checkedItems.length}
                 newlyPlaced={newlyPlaced}
                 pendingOrders={todaysPendingOrder}
+                cookedOrders={todaysCookedOrder}
                 servedOrders={todaysServedOrder}
                 onUpdate={updateAll}
             />

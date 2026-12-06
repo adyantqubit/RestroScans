@@ -526,3 +526,27 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Shared Admin and Staff narrow-screen layout. Keep wide tables scrollable locally. */
+@media screen and (max-width: 1100px) {
+  .workspace, .workspace > *, .workspace .custom-screen-page-stack,
+  .workspace .custom-screen-section { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .workspace [class*="tableContainer__"] { min-width: 0 !important; max-width: 100% !important; overflow-x: auto !important; }
+  .workspace [class*="tableContainer__"] [class*="tableHeadingContainer__"],
+  .workspace [class*="tableContainer__"] [class*="tableHeading__"],
+  .workspace [class*="tableContainer__"] [class*="tableData__"] { min-width: 680px !important; }
+  .workspace [class*="tableContainer__"] .staffItemsWideTable [class*="tableHeadingContainer__"],
+  .workspace [class*="tableContainer__"] .staffItemsWideTable [class*="tableData__"] { min-width: 1050px !important; }
+  .workspace [class*="formContainer__"], .workspace [class*="sectionInsideForm__"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) !important;
+  }
+  .workspace [class*="filterContainer__"] > *, .workspace [class*="buttonSearchContainer__"] > *,
+  .workspace [class*="buttonSelectConatiner__"] > * { min-width: 0; max-width: 100%; }
+  .workspace [class*="actionContainer__"] { flex-wrap: wrap !important; }
+  .workspace input, .workspace select, .workspace textarea { max-width: 100%; box-sizing: border-box; }
+}
+@media screen and (max-width: 600px) {
+  .workspace [class*="formContainer__"], .workspace [class*="sectionInsideForm__"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .workspace [class*="Restaurant_dashboard_section__"], .workspace [class*="revenue_main_section__"],
+  .workspace [class*="revenue_first_div__"], .workspace [class*="revenue_second_div__"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)) !important; }
+}

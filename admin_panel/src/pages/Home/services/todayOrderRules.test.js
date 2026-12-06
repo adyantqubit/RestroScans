@@ -1,20 +1,36 @@
-import { buildBulkUpdate, canBulkMove, ORDER_TABS, STATUS_COLORS, tabByKey } from './todayOrderRules';
+import { buildBulkUpdate, canBulkMove, nextServiceStep, ORDER_TABS, STATUS_COLORS, tabByKey, tabKeyForStatus } from './todayOrderRules';
 
 describe('tabs', () => {
   test('six tabs in order, each with its own id, key and list', () => {
-    expect(ORDER_TABS.map((t) => t.label)).toEqual(['Placed', 'Confirm', 'Served', 'Paid', 'Completed', 'Cancelled']);
+    expect(ORDER_TABS.map((t) => t.label)).toEqual(['Placed', 'Confirm', 'Cooked', 'Served', 'Paid', 'Cancelled']);
     expect(new Set(ORDER_TABS.map((t) => t.id)).size).toBe(6);
     expect(new Set(ORDER_TABS.map((t) => t.key)).size).toBe(6);
     expect(new Set(ORDER_TABS.map((t) => t.listKey)).size).toBe(6);
   });
 
   test('only Completed and Cancelled hide the bulk bar', () => {
-    expect(ORDER_TABS.filter((t) => t.fade).map((t) => t.key)).toEqual(['Completed', 'Cancelled']);
+    expect(ORDER_TABS.filter((t) => t.fade).map((t) => t.key)).toEqual(['Paid', 'Cancelled']);
   });
 
   test('finds a tab by its remembered key', () => {
     expect(tabByKey('Pending').id).toBe('pending_order');
+    expect(tabByKey('Cooked').listKey).toBe('todays_cooked_orders');
     expect(tabByKey('Nope')).toBeUndefined();
+  });
+
+  test('a cooked order stays on the cooked tab', () => {
+    expect(tabKeyForStatus('Cooked')).toBe('Cooked');
+    expect(tabKeyForStatus('Confirm')).toBe('Pending');
+    expect(tabKeyForStatus('Served')).toBe('Served');
+    expect(tabKeyForStatus('Nope')).toBeNull();
+  });
+});
+
+describe('nextServiceStep', () => {
+  test('cooked is the step after accept, and served is the step after cooked', () => {
+    expect(nextServiceStep({ order_status: 'Confirm' }).change).toEqual({ order_status: 'Cooked' });
+    expect(nextServiceStep({ order_status: 'Cooked' }).label).toBe('Served');
+    expect(nextServiceStep({ order_status: 'Served' })).toBeNull();
   });
 });
 

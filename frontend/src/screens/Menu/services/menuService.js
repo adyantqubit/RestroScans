@@ -57,17 +57,14 @@ export function uniqueField(rows, field) {
 }
 
 function offerPrice(offerList, itemName, priceField) {
-  if (!offerList) {
-    return;
-  }
-  var finalPrice = 0;
-  offerList.map((item) => {
-    if (item.item_name == itemName) {
-      var discounted = ((item[priceField] / 100) * item.item_discount).toFixed(2);
-      finalPrice = (item[priceField] - discounted).toFixed(2);
-    }
-  });
-  return finalPrice;
+  const row = (offerList || []).find((entry) => (
+    entry.item_name == itemName || String(entry.item_id) === String(itemName)
+  ));
+  if (!row) return undefined;
+  const unit = Number(row[priceField]);
+  const discount = Number(String(row.item_discount ?? "").replace("%", ""));
+  if (!Number.isFinite(unit) || !Number.isFinite(discount)) return undefined;
+  return (unit - (unit / 100) * discount).toFixed(2);
 }
 
 export function offerFullPrice(offerList, itemName) {

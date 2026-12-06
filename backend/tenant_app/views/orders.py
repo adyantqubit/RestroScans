@@ -504,6 +504,7 @@
 
 import logging
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
@@ -578,6 +579,7 @@ def _active_total(order_items):
 
 
 class PostCustomerDetailsAPIView(APIView):
+    @transaction.atomic
     def post(self, request, tenant):
         staff_ok = staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name) is not None
         if not staff_ok:
@@ -587,6 +589,12 @@ class PostCustomerDetailsAPIView(APIView):
                     {'success': False, 'message': 'Verify OTP before placing the order.', 'msg': ''},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+            # A customer cannot choose the payment path or attach the order to a waiter.
+            payload = request.data.copy()
+            payload['order_created_by'] = 'Customer'
+            payload.pop('waiter_contact_number', None)
+            payload.pop('waiter_name', None)
+            request._full_data = payload
         else:
             payload = request.data.copy()
             if payload.get('order_created_by') not in ('Admin', 'Waiter'):
@@ -594,12 +602,20 @@ class PostCustomerDetailsAPIView(APIView):
             request._full_data = payload
 
         data = request.data
+        cart = data.get('cart')
+        if not isinstance(cart, list) or not cart:
+            return Response(
+                {'success': False, 'message': 'Add at least one dish before placing the order.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         table_id = data.get('dining_table')
         if table_id not in (None, ''):
             from ..models import DiningTable
-            row = DiningTable.objects.select_related('floor').filter(pk=table_id, is_active=True).first()
+            row = DiningTable.objects.select_for_update(of=('self',)).select_related('floor').filter(pk=table_id, is_active=True).first()
             if not row or (row.floor_id and not row.floor.is_active):
                 return Response({'message': 'Invalid or inactive table QR code.'}, status=400)
+            if row.staff_status == 'unavailable' or (row.staff_status == 'reserved' and not staff_ok):
+                return Response({'message': 'This table is reserved or unavailable. Please contact restaurant staff.'}, status=409)
             expected = f'{row.floor.name} · {row.name}' if row.floor_id else f'Direct · {row.name}'
             if data.get('table_number') != expected:
                 return Response({'message': 'Table location does not match the QR code.'}, status=400)
@@ -615,6 +631,9 @@ class PostCustomerDetailsAPIView(APIView):
             customer = _remember_customer(data)
             created = orderCreation(tenant, request)
             items = orderItemsCreation(request, created['order_obj'])
+            if table_id not in (None, '') and row.staff_status == 'reserved' and staff_ok:
+                row.staff_status = 'occupied'
+                row.save(update_fields=['staff_status'])
 
         response = responseDataCreation(
             created['orderSerializer'].data,
@@ -688,9 +707,20 @@ class UpdateOrderPaymentStatus(APIView):
             return Response({'error': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
         try:
             serializer.save()
+        except ValidationError as exc:
+            if hasattr(exc, 'message_dict') and exc.message_dict:
+                message = next(iter(exc.message_dict.values()))[0]
+            elif getattr(exc, 'messages', None):
+                message = exc.messages[0]
+            else:
+                message = 'This order cannot be updated.'
+            return Response({'error': message, 'message': message}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             logger.exception('Could not update order %s', orderID)
-            return Response({'error': 'error'})
+            return Response(
+                {'error': 'Could not update the order.', 'message': 'Could not update the order.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return Response({
             'success': 'Updated status',
             'order_items': todays_items(),
@@ -701,32 +731,30 @@ class UpdateOrderPaymentStatus(APIView):
 
 class UpdateItemStatus(APIView):
     def put(self, request, tenant, orderID):
+        if not isinstance(request.data, list) or not request.data:
+            return Response({'error': 'Send the items to update.'}, status=status.HTTP_400_BAD_REQUEST)
         order_pk = Order.objects.values_list('id', flat=True).get(order_id=orderID)
-        prices = []
         with transaction.atomic():
             for data in request.data:
-                line = OrderItem.objects.get(id=data['id'])
-                if data['item_status'] != 'Cancelled':
-                    line.quantity = data['quantity']
-                    line.price = data['price']
-                    line.item_status = data['item_status']
+                line = OrderItem.objects.select_for_update().get(id=data['id'], order_id=order_pk)
+                if data.get('item_status') == 'Cancelled':
+                    line.item_status = 'Cancelled'
                     line.save()
-                    prices.append(line.price)
                     continue
-                line.item_status = 'Cancelled'
+                line.quantity = data['quantity']
+                line.item_status = data['item_status']
                 line.save()
-                if not OrderItem.objects.filter(order_id=order_pk).exclude(item_status='Cancelled').exists():
-                    cancelled = OrderSerializer(Order.objects.get(id=order_pk),
-                                                data={'cancelled_by': 'Admin', 'order_status': 'Cancelled'},
-                                                partial=True)
-                    if cancelled.is_valid():
-                        cancelled.save()
-                else:
-                        logger.warning('Order %s cancel rejected: %s', orderID, cancelled.errors)
-
-            order = Order.objects.get(id=order_pk)
-            order.sub_total = money(sum(prices))
-        order.save()
+            order = Order.objects.select_for_update().get(id=order_pk)
+            remaining = list(OrderItem.objects.filter(order_id=order_pk).exclude(item_status='Cancelled'))
+            if not remaining and order.order_status != 'Cancelled':
+                order.cancelled_by = 'Admin'
+                order.order_status = 'Cancelled'
+                if not (order.cancel_reason or '').strip():
+                    order.cancel_reason = 'All items cancelled'
+            # Price comes from the saved lines, not the request, so one cancelled
+            # dish cannot wipe the rest of the bill.
+            order.sub_total = money(sum(item.price for item in remaining))
+            order.save()
 
         order_items = OrderItem.objects.filter(order_id=order_pk).select_related('order_id').order_by('-id')
         return Response({
@@ -748,16 +776,13 @@ class UpdateAllOrderStatus(APIView):
             changes['order_status'] = payload['order_status']
             if 'cancelled_by' in payload:
                 changes['cancelled_by'] = payload['cancelled_by']
+        if 'payment_status' in payload or 'payment_mode' in payload:
+            return Response({'error': 'Use manual payment verification to confirm payment.'}, status=403)
         with transaction.atomic():
             for data in payload['orders']:
-                order = Order.objects.get(order_id=data['order_id'])
+                order = Order.objects.select_for_update().get(order_id=data['order_id'])
                 if changes:
                     serializer = OrderSerializer(order, data=changes, partial=True)
-                    if serializer.is_valid():
-                        order = serializer.save()
-                if 'payment_status' in payload:
-                    serializer = OrderSerializer(order, data={'payment_status': payload['payment_status']},
-                                                 partial=True)
                     serializer.is_valid(raise_exception=True)
                     serializer.save()
 
@@ -1022,12 +1047,18 @@ class GetAllOrderItemDetailsAPI(APIView):
 
 class UpdateOrderStatus(APIView):
     def post(self, request, tenant):
-        serializer = OrderSerializer(Order.objects.get(order_id=request.data['order_id']), data=request.data,
-                                     partial=True)
-        if serializer.is_valid():
+        from admin_app.plan_catalog import order_write_data
+        payload, denied = order_write_data(request, request.data)
+        if denied is not None:
+            return denied
+        if 'payment_status' in payload or 'payment_mode' in payload:
+            return Response({'error': 'Use manual payment verification to confirm payment.'}, status=403)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(order_id=payload['order_id'])
+            serializer = OrderSerializer(order, data=payload, partial=True)
+            serializer.is_valid(raise_exception=True)
             serializer.save()
-            return Response({'msg': 'Order Status Updated'})
-        return Response({'msg': 'error'})
+        return Response({'msg': 'Order Status Updated', 'order': serializer.data})
 
 
 class checkTableNumberApi(APIView):

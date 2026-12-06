@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from '../../../../Context/AppContext';
 import { useKotState } from "../../usestate/kotState";
 import { kotDateTime } from "../../services/kotService";
+import { formatInDate } from "../../../../utils/indiaDate";
 
 const Kot = () => {
     const { disableHeader } = useApp();
@@ -43,9 +44,7 @@ const Kot = () => {
                 </div>
                 <hr />
                 <div className={style.inLineContainer}>
-                    <div className={style.column1}><div className={style.label1}><div style={{ width: "90%" }}>Date</div><div>:</div>  </div><div className={style.text}>{new Date(
-                        kotData.detail.date
-                    ).toLocaleDateString("en-GB")}</div></div>
+                    <div className={style.column1}><div className={style.label1}><div style={{ width: "90%" }}>Date</div><div>:</div>  </div><div className={style.text}>{formatInDate(kotData.detail.date)}</div></div>
                     <div className={style.column1}><div className={style.label}><div style={{ width: "90%" }}>Time</div><div>:</div> </div><div className={style.text}> {ExtractDateTime(kotData.detail.date).time}</div></div>
                 </div>
 

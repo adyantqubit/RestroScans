@@ -1,63 +1,108 @@
-import React, { useState } from 'react';
-import { announcementRequest, announcementEvent, useAnnouncements } from '../../live/announcements';
+import React, { useEffect, useState } from 'react';
+import httpClient from '../../http/http_client';
+import { formatInDateTime } from '../../utils/indiaDate';
 import '../Expenses/Expenses.css';
 
-const audiences = { all: 'All Staff & Admin', waiters: 'Waiters', kitchen: 'Kitchen Staff', managers: 'Managers' };
-const blank = () => ({ recipients: 'all', title: '', message: '', priority: 'normal' });
+const EMPTY = { restaurant_name: '', bill_note: '', offer_title: '', valid_until: '', festival_name: '', greeting: '', message: '' };
+
 export default function BulkMessaging() {
-  const [tab, setTab] = useState('staff');
-  const [form, setForm] = useState(blank);
-  const [editing, setEditing] = useState(null);
-  const { history, canManage: allowed, error: feedError } = useAnnouncements();
+  const [templates, setTemplates] = useState([]);
+  const [kind, setKind] = useState('offer');
+  const [slots, setSlots] = useState(EMPTY);
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [recipients, setRecipients] = useState(0);
+  const [accountReady, setAccountReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const reset = () => { setForm(blank()); setEditing(null); };
-  const change = (key, value) => setForm(prev => ({ ...prev, [key]: value }));
-  const submit = async event => {
+
+  const loadBroadcasts = () => httpClient.get('/api/v1/customer-broadcast/').then((response) => {
+    const data = response.data || {};
+    const next = data.templates || [];
+    setTemplates(next);
+    setBroadcasts(data.results || []);
+    setRecipients(data.recipient_count || 0);
+    setAccountReady(Boolean(data.account_ready));
+    setSlots((current) => ({
+      ...current,
+      restaurant_name: current.restaurant_name || data.restaurant_name || '',
+    }));
+    setKind((current) => (next.some((item) => item.id === current) ? current : (next[0]?.id || 'offer')));
+  }).catch((err) => {
+    setBroadcasts([]);
+    setError(err.response?.data?.error || err.userMessage || 'Customer messages could not be loaded.');
+  });
+
+  useEffect(() => { loadBroadcasts(); }, []);
+
+  const selected = templates.find((item) => item.id === kind) || templates[0];
+
+  const sendBroadcast = async (event) => {
     event.preventDefault();
-    if (busy || !allowed) return;
+    if (busy || !selected) return;
     setBusy(true); setError(''); setSuccess('');
+    const payload = {};
+    selected.slots.forEach((slot) => { payload[slot.key] = slots[slot.key] || ''; });
     try {
-      await announcementRequest(false, editing === null ? 'post' : 'patch', editing, form);
-      setSuccess(editing === null ? 'Announcement sent.' : 'Announcement updated.');
-      reset(); window.dispatchEvent(new Event(announcementEvent));
-    } catch (e) { setError(e.response?.data?.error || 'Unable to save announcement. Check your inputs and permissions.'); }
-    finally { setBusy(false); }
+      const response = await httpClient.post('/api/v1/customer-broadcast/', { kind: selected.id, slots: payload });
+      const data = response.data;
+      setSuccess(`Sent the ${selected.label.toLowerCase()} message to ${data.sent_count} of ${data.recipient_count} customers.${data.failed_count ? ` ${data.failed_count} failed.` : ''}`);
+      setSlots((current) => ({ ...EMPTY, restaurant_name: current.restaurant_name }));
+      await loadBroadcasts();
+    } catch (err) {
+      setError(err.response?.data?.error || 'The message was not sent.');
+    } finally { setBusy(false); }
   };
-  const remove = async item => {
-    if (busy || !allowed || !window.confirm('Delete this announcement for all recipients?')) return;
-    setBusy(true); setError(''); setSuccess('');
-    try {
-      await announcementRequest(false, 'delete', item.id);
-      if (editing === item.id) reset();
-      setSuccess('Announcement deleted.'); window.dispatchEvent(new Event(announcementEvent));
-    } catch (_) { setError('Unable to delete announcement.'); }
-    finally { setBusy(false); }
-  };
+
   return <div className="rs-expenses">
-    <div className="rs-expenses-head"><div><h1>Announcements</h1><p>Communicate with your restaurant team.</p></div></div>
-    <div className="rs-expenses-register-tabs">
-      <button type="button" className={tab === 'customer' ? 'active' : ''} onClick={() => setTab('customer')}>Customer Broadcast</button>
-      <button type="button" className={tab === 'staff' ? 'active' : ''} onClick={() => setTab('staff')}>Staff Announcements</button>
+    <div className="rs-expenses-head">
+      <div>
+        <span>GUESTS</span>
+        <h1>Bulk messaging</h1>
+        <p>Choose the occasion, fill the blanks, and send. Messages go from the RestroScans WhatsApp number, using its approved templates.</p>
+      </div>
+      <div className="rs-expenses-stat"><small>Customers with a mobile number</small><strong>{recipients}</strong></div>
     </div>
-    {tab === 'customer' ? <section className="rs-expenses-card"><h2>Customer Broadcast</h2><p>Coming soon.</p></section> : <>
-      {(error || feedError) && <div className="rs-expenses-error" role="alert">{error || feedError}</div>}
-      {success && <div className="rs-expenses-success" role="status">{success}</div>}
-      {!allowed ? <section className="rs-expenses-card"><p>Only the restaurant Admin can manage announcements.</p></section> : <>
-        <section className="rs-expenses-card"><h2>{editing === null ? 'Send Announcement' : 'Edit Announcement'}</h2>
-          <form onSubmit={submit}><div className="rs-expenses-grid">
-            <label>Recipients<select value={form.recipients} onChange={e => change('recipients', e.target.value)}>{Object.entries(audiences).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label>Priority<select value={form.priority} onChange={e => change('priority', e.target.value)}><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
-            <label className="rs-expenses-wide">Announcement Title<input required maxLength={150} value={form.title} onChange={e => change('title', e.target.value)} placeholder="Washroom temporarily unavailable" /></label>
-            <label className="rs-expenses-wide">Message<textarea required rows={4} maxLength={2000} value={form.message} onChange={e => change('message', e.target.value)} placeholder="Please do not direct customers to the first-floor washroom." /></label>
-          </div><div className="rs-expenses-actions"><button disabled={busy} type="submit">{busy ? 'Saving...' : editing === null ? 'Send Announcement' : 'Update Announcement'}</button>{editing !== null && <button type="button" className="rs-expenses-secondary" onClick={reset}>Cancel</button>}</div></form>
-        </section>
-        <section className="rs-expenses-card"><h2>Announcement History</h2><div className="rs-expenses-scroll"><table><thead><tr><th>Title / Message</th><th>Recipients</th><th>Priority</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
-          {history.map(item => <tr key={item.id}><td style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: 180 }}><strong>{item.title}</strong><div>{item.message}</div><small>{item.sender}</small></td><td>{audiences[item.recipients]}</td><td>{item.priority === 'urgent' ? 'Urgent' : 'Normal'}</td><td>{new Date(item.updated_at).toLocaleString('en-IN')}</td><td><button disabled={busy} type="button" className="rs-expenses-edit" onClick={() => { setEditing(item.id); setForm({ title: item.title, message: item.message, recipients: item.recipients, priority: item.priority }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button><button disabled={busy} type="button" className="rs-expenses-delete" onClick={() => remove(item)}>Delete</button></td></tr>)}
-          {!history.length && <tr><td colSpan={5}>No announcements yet.</td></tr>}
-        </tbody></table></div></section>
+    {error && <div className="rs-expenses-error" role="alert">{error}</div>}
+    {success && <div className="rs-expenses-success" role="status">{success}</div>}
+    {!accountReady && <div className="rs-expenses-error" role="status">The RestroScans WhatsApp account is not connected on this server yet. You can still see the message types. Nothing can be sent until that account is connected.</div>}
+    <section className="rs-expenses-card">
+      <h2>What do you want to send?</h2>
+      <div className="rs-kind-row">
+        {templates.map((item) => (
+          <button key={item.id} type="button" className={selected?.id === item.id ? 'rs-kind rs-kind-on' : 'rs-kind'} onClick={() => { setKind(item.id); setError(''); setSuccess(''); }}>
+            <strong>{item.label}</strong>
+            <small>{item.ready ? 'Ready to send' : 'Not connected yet'}</small>
+          </button>
+        ))}
+      </div>
+      {selected && <>
+        <p>{selected.blurb} This goes to {recipients} saved customer number{recipients === 1 ? '' : 's'}.</p>
+        {selected.uses_customer_name && <p>Each customer’s saved name is filled in. A customer without a name is addressed as Guest.</p>}
+        {!selected.ready && <p>This template is not on the RestroScans WhatsApp account yet, so the send button stays off.</p>}
+        <form onSubmit={sendBroadcast}>
+          <div className="rs-expenses-grid">
+            {selected.slots.map((slot) => (
+              <label key={slot.key} className={slot.limit > 80 ? 'rs-expenses-wide' : ''}>
+                {slot.label}
+                {slot.limit > 80
+                  ? <textarea required rows={4} maxLength={slot.limit} value={slots[slot.key] || ''} placeholder={slot.placeholder} onChange={(event) => setSlots((current) => ({ ...current, [slot.key]: event.target.value }))} />
+                  : <input required maxLength={slot.limit} value={slots[slot.key] || ''} placeholder={slot.placeholder} onChange={(event) => setSlots((current) => ({ ...current, [slot.key]: event.target.value }))} />}
+              </label>
+            ))}
+          </div>
+          <div className="rs-expenses-actions">
+            <button disabled={busy || !selected.ready || !recipients} type="submit">{busy ? 'Sending...' : `Send ${selected.label.toLowerCase()}`}</button>
+          </div>
+        </form>
       </>}
-    </>}
+    </section>
+    <section className="rs-expenses-card">
+      <h2>Sent messages</h2>
+      <div className="rs-expenses-scroll"><table><thead><tr><th>When</th><th>Message</th><th>Sent</th><th>Failed</th></tr></thead><tbody>
+        {broadcasts.map((row) => <tr key={row.id}><td>{formatInDateTime(row.created_at)}</td><td>{row.message}</td><td>{row.sent_count}/{row.recipient_count}</td><td>{row.failed_count}</td></tr>)}
+        {!broadcasts.length && <tr><td colSpan={4}>No customer messages yet.</td></tr>}
+      </tbody></table></div>
+    </section>
   </div>;
 }

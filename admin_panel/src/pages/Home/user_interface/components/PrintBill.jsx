@@ -12,9 +12,37 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
         }
 
         var rupee_sign="₹"
+        var paper = settings && settings.bill_paper === 'a4' ? 'a4' : '80mm'
 
-        function BillDateTime(format) {
-            return slipDateTime(format)
+        function money(value) {
+          var amount = Number(value)
+          return Number.isFinite(amount) ? amount.toFixed(2) : '0.00'
+        }
+
+        function taxPercent(amount, configured) {
+          var setRate = Number(configured)
+          if (Number.isFinite(setRate) && setRate > 0) return setRate.toFixed(2)
+          var base = Number(orderDetail.total)
+          if (!base) return '0.00'
+          return ((Number(amount) / base) * 100).toFixed(2)
+        }
+
+        function BillDateTime(order) {
+            var raw = order.payment_confirmation_date_time || order.date || ''
+            var text = String(raw).trim()
+            if (!text || text === 'null' || text === 'None') return { date: '—', time: '' }
+            var stamp = text.indexOf('T') === -1 ? text.replace(' ', 'T') : text
+            var parsed = new Date(stamp)
+            if (!isNaN(parsed.getTime())) {
+              var pad = function (value) { return (value < 10 ? '0' : '') + value }
+              return {
+                date: pad(parsed.getDate()) + '/' + pad(parsed.getMonth() + 1) + '/' + parsed.getFullYear(),
+                time: pad(parsed.getHours()) + ':' + pad(parsed.getMinutes()) + ':' + pad(parsed.getSeconds()),
+              }
+            }
+            var fallback = slipDateTime(text.replace('T', ' '))
+            if (fallback.date) return fallback
+            return { date: '—', time: '' }
           }
 
 
@@ -34,12 +62,8 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                       <div class="titleText">${escapeHtml(orderItems[i].item)} (${escapeHtml(orderItems[i].serving_size)
               })</div>
                       <div class="quantityText">${orderItems[i].quantity}</div>
-                      <div class="rateText">${(
-                orderItems[i].price / orderItems[i].quantity
-              ).toFixed(2)}</div>
-                      <div class="totalText"> ${orderItems[i].price.toFixed(
-                2
-              )}</div>
+                      <div class="rateText">${money(orderItems[i].price / orderItems[i].quantity)}</div>
+                      <div class="totalText"> ${money(orderItems[i].price)}</div>
     
                     </div>`;
           }
@@ -53,7 +77,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
             <div  class="calculationLabel">
             <div style= "width:98%">Discount</div>
             <div>:</div></div>
-            <div  class="calculationText" >${rupee_sign}${orderDetail.discount_rupees.toFixed(2)}</div>
+            <div  class="calculationText" >${rupee_sign}${money(orderDetail.discount_rupees)}</div>
           </div>
           ${orderDetail.loyality_point_price > 0 && orderDetail.loyality_point_price != null ?
     
@@ -61,7 +85,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
         <div  class="calculationLabel" > 
         <div style= "width:98%">Loyality Price</div>
         <div>:</div></div>
-        <div  class="calculationText" >${rupee_sign}${orderDetail.loyality_point_price.toFixed(2)} </div>
+        <div  class="calculationText" >${rupee_sign}${money(orderDetail.loyality_point_price)} </div>
       </div>
      `      : ``}  `
             discountCalculations = discountCalculations + `
@@ -71,19 +95,19 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
             <div  class="calculationLabel"> 
             <div style= "width:98%">Total</div>
             <div>:</div></div>
-            <div  class="calculationText" >${rupee_sign}${orderDetail.total.toFixed(2)}</div>
+            <div  class="calculationText" >${rupee_sign}${money(orderDetail.total)}</div>
           </div>`:``}
           ${orderDetail.cgst>0?`<div class="calculationLine">
             <div  class="calculationLabel" > 
             <div style= "width:98%">CGST</div>
-            <div> (${((orderDetail.cgst / orderDetail.total * 100)).toFixed(2)}%):</div></div>
-            <div  class="calculationText" >${rupee_sign}${orderDetail.cgst} </div>
+            <div> (${taxPercent(orderDetail.cgst, settings && settings.cgst)}%):</div></div>
+            <div  class="calculationText" >${rupee_sign}${money(orderDetail.cgst)} </div>
           </div>`:``}
           ${orderDetail.sgst>0?`<div class="calculationLine">
             <div  class="calculationLabel" > 
             <div style= "width:98%">SGST</div>
-            <div> (${((orderDetail.sgst / orderDetail.total * 100)).toFixed(2)}%):</div></div>
-            <div  class="calculationText" >${rupee_sign}${orderDetail.sgst} </div>
+            <div> (${taxPercent(orderDetail.sgst, settings && settings.sgst)}%):</div></div>
+            <div  class="calculationText" >${rupee_sign}${money(orderDetail.sgst)} </div>
           </div>`:``}` 
        
         }
@@ -95,7 +119,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
           <div  class="calculationLabel" > 
           <div style= "width:98%">Loyality Price</div>
           <div>:</div></div>
-          <div  class="calculationText" >${rupee_sign}${orderDetail.loyality_point_price.toFixed(2)} </div>
+          <div  class="calculationText" >${rupee_sign}${money(orderDetail.loyality_point_price)} </div>
         </div>
         
     
@@ -104,7 +128,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
         <div  class="calculationLabel" > 
         <div style= "width:98%">Total</div>
         <div>:</div></div>
-        <div  class="calculationText" >${rupee_sign}${orderDetail.total.toFixed(2)}  </div>
+        <div  class="calculationText" >${rupee_sign}${money(orderDetail.total)}  </div>
         </div>`
     
               : ``}
@@ -112,14 +136,14 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
               ${orderDetail.cgst>0?`<div class="calculationLine">
               <div  class="calculationLabel" > 
               <div style= "width:98%">CGST</div>
-              <div> (${((orderDetail.cgst / orderDetail.total * 100)).toFixed(2)}%):</div></div>
-              <div  class="calculationText" >${rupee_sign}${orderDetail.cgst}  </div>
+              <div> (${taxPercent(orderDetail.cgst, settings && settings.cgst)}%):</div></div>
+              <div  class="calculationText" >${rupee_sign}${money(orderDetail.cgst)}  </div>
             </div>`:''}
             ${orderDetail.sgst>0?`<div class="calculationLine">
               <div  class="calculationLabel" > 
               <div style= "width:98%">SGST</div>
-              <div> (${((orderDetail.sgst / orderDetail.total * 100)).toFixed(2)}%):</div></div>
-              <div  class="calculationText" >${rupee_sign}${orderDetail.sgst} </div>
+              <div> (${taxPercent(orderDetail.sgst, settings && settings.sgst)}%):</div></div>
+              <div  class="calculationText" >${rupee_sign}${money(orderDetail.sgst)} </div>
             </div>`:''}`
         }
     
@@ -142,7 +166,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                 <hr>
     
                 
-                ${orderDetail.order_created_by=="Admin"||orderDetail.order_created_by=="Waiter"?``:`<div class="inLineContainer">
+                ${!customerDetail.last_customer_name && !customerDetail.contact_number ? `` : `<div class="inLineContainer">
                     <div class="column1" >
                         <div class="label1">
                             <div style= "width:90%" >Name</div>
@@ -173,7 +197,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                         </div>
                         <div class="text">
                         ${
-                          BillDateTime(orderDetail.payment_confirmation_date_time).date
+                          BillDateTime(orderDetail).date
                         }
                         </div>
                     </div>
@@ -186,7 +210,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                         </div>
                       <div class="text">
                       ${
-                        BillDateTime(orderDetail.payment_confirmation_date_time).time
+                        BillDateTime(orderDetail).time
                       }
                       </div>
                     </div>
@@ -237,9 +261,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                     <div  class="calculationLabel"> 
                     <div style= "width:98%">Sub-Total</div>
                     <div>:</div></div>
-                    <div  class="calculationText" >${rupee_sign}${SubtotalOfItems().toFixed(
-            2
-          )}</div>
+                    <div  class="calculationText" >${rupee_sign}${money(SubtotalOfItems())}</div>
                   </div>`: ``}
     
                   ${discountCalculations}
@@ -249,7 +271,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                     <div  class="calculationLabel"> 
                     <div style= "width:98%">Grand Total</div>
                     <div>:</div></div>
-                    <div  class="calculationText" >${rupee_sign}${(orderDetail.final_amount.toFixed(2))}</div>
+                    <div  class="calculationText" >${rupee_sign}${money(orderDetail.final_amount)}</div>
                   </div>
                 </div>
               </div> 
@@ -259,7 +281,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
                     <div class="calculationLine">
                       <div class="TotalLabel" style="min-width:140px; ">Payable Amount</div>
                       <div class="TotalLabel" style="width:10px">: </div>
-                      <div class="grandTotalText">${rupee_sign}${(orderDetail.final_amount.toFixed(2))}
+                      <div class="grandTotalText">${rupee_sign}${money(orderDetail.final_amount)}
                       </div>
                     </div>
                 </div>
@@ -282,7 +304,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
     .billingContainer {
       font-family:monospace;
       letter-spacing: 0.6px;
-      width: 300px;
+      width: ${paper === 'a4' ? '180mm' : '72mm'};
       height: auto;
       margin: 0 auto;
       border-radius: 5px;
@@ -478,7 +500,7 @@ import { escapeHtml } from '../../../../utils/escapeHtml'
     }
 
 
-    @media print{@page{margin:0;}}
+    @media print{@page{size:${paper === 'a4' ? 'A4' : '80mm auto'};margin:${paper === 'a4' ? '12mm' : '2mm'};}}
     
     </style>
     </head>

@@ -48,8 +48,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     tokenRecheck();
     const refreshTokens = async () => {
-      if (!localStorage.getItem('refresh_token')) {
-        localStorage.clear();
+      if (!localStorage.getItem('token') || !localStorage.getItem('refresh_token')) {
         return;
       }
       const tokens = {

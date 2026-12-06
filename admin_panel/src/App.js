@@ -51,7 +51,9 @@ const OfferItem = lazy(() => import('./pages/BannerOffer/user_interface/containe
 const Expenses = lazy(() => import('./pages/Expenses/Expenses'));
 const CashHandover = lazy(() => import('./pages/CashHandover/CashHandover'));
 const Workforce = lazy(() => import('./pages/Workforce/Workforce'));
+const Accounts = lazy(() => import('./pages/Accounts/Accounts'));
 const BulkMessaging = lazy(() => import('./pages/BulkMessaging/BulkMessaging'));
+const Announcements = lazy(() => import('./pages/Announcements/Announcements'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal/StaffPortal'));
 
 function PageLoading() {
@@ -66,7 +68,7 @@ function App() {
   const { tokenExist } = useApp();
   const location = useLocation();
   const staffActive = Boolean(sessionStorage.getItem('restroStaffSession'));
-  const staffPage = ['/StaffLogin', '/StaffPortal', '/WaiterLogin'].includes(location.pathname) || (['/Dashboard', '/Order', '/Attendance', '/MyLeaves', '/MyCash', '/Expenses', '/notification'].includes(location.pathname) && staffActive && !tokenExist);
+  const staffPage = ['/StaffLogin', '/StaffPortal', '/WaiterLogin'].includes(location.pathname) || (['/Dashboard', '/Order', '/Attendance', '/MyLeaves', '/MyCash', '/Expenses', '/notification'].includes(location.pathname) && staffActive);
   const authPage = ['/Login', '/Forget'].includes(location.pathname);
   const showAdminShell = !staffPage && !authPage && Boolean(tokenExist);
   const [planReady, setPlanReady] = useState(false);
@@ -163,14 +165,15 @@ function App() {
               <Route path="/Dashboard" element={allow('admin', <OwnerDashboard />)} />
               <Route path="/Floor" element={allow('order', <Dashboard />)} />
               <Route path='/BulkMessaging' element={allow('bulk_messaging', <BulkMessaging />)} />
+              <Route path='/Announcements' element={allow('staff', <Announcements />)} />
               <Route path="/notification" element={requireLogin(<Notification />)} />
               <Route path="/Reports" element={allow('report', <ReportsHome />)} />
               <Route path="/NewOrderReport" element={allow('report', <NewOrderReport />)} />
               <Route path="/OrderItemReport" element={allow('report', <OrderItemReport />)} />
               <Route path="/CustomerReport" element={allow('report', <CustomerReport />)} />
               <Route path="/QRcode" element={requireLogin(<QRCode />)} />
-              <Route path="/BannerOffer" element={requireLogin(<BannerOffer />)} />
-              <Route path="/BannerOfferItem" element={requireLogin(<BannerOfferItem />)} />
+              <Route path="/BannerOffer" element={allow('discount', <BannerOffer />)} />
+              <Route path="/BannerOfferItem" element={allow('discount', <BannerOfferItem />)} />
               <Route path="/Menu" element={requireLogin(<Menu />)} />
               <Route path="/MenuForm" element={requireLogin(<MenuForm />)} />
               <Route path="/Category" element={requireLogin(<Category />)} />
@@ -206,13 +209,17 @@ function App() {
               />
               <Route path="/ReservationForm" element={allow('reservation', <ReservationForm />)} />
               <Route path="/ReservationList" element={allow('reservation', <ReservationList />)} />
-              <Route path="/OfferItem" element={requireLogin(<OfferItem />)} />
+              <Route path="/OfferItem" element={allow('discount', <OfferItem />)} />
               <Route path="/Expenses" element={allow('expense', <Expenses />)} />
               <Route path="/CashHandover" element={allow('cash_handover', <CashHandover />)} />
               <Route path="/Workforce" element={allow('staff', <Workforce />)} />
+              <Route path="/Accounts" element={allow('account', <Accounts />)} />
             </Routes>
           </Suspense>
         </Header>
+      )}
+      {!showAdminShell && !staffPage && !authPage && (
+        <Navigate to={staffActive ? '/Dashboard' : '/Login'} replace />
       )}
     </>
   );

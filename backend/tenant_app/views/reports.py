@@ -12,6 +12,7 @@ from common.printable import RECEIPT_PAGE, printable_response
 from ..models import Category, CustomerDetail, Item, Menu, Order, OrderItem, Setting
 from ..serializers import CustomerDetailSerializer, OrderSerializer, SettingSaveSerializer
 from ..services.order_board import full_board, period_starts, restaurant_detail, revenue_summary, todays_items
+from .workforce import require_staff_permission
 
 REPORT_PERIODS = {
     'today': ('today', "Today's"),
@@ -23,6 +24,9 @@ REPORT_PERIODS = {
 
 class DashboardAPI(APIView):
     def get(self, request, tenant):
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         return Response({
             **full_board(),
             'revenue_details': revenue_summary(),
@@ -99,6 +103,9 @@ def item_report(request, report_period):
 
 class RevenueOrderReport(APIView):
     def get(self, request, tenant):
+            denied = require_staff_permission(request, 'reports')
+            if denied is not None:
+                return denied
             return Response({
             'revenue_details': revenue_summary(count_completed_only=True),
             'date': timezone.localdate(),
@@ -107,6 +114,9 @@ class RevenueOrderReport(APIView):
 
 class GetTotalRevenueDetails(APIView):
     def get(self, request, tenant):
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         return Response({
             'revenue_details': {
                 'totalCategories': Menu.objects.count(),
@@ -150,6 +160,9 @@ ORDER_STATUS_FILTERS = {
 
 class OrderFilterAPIView(APIView):
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         data = request.data
         orders = _date_filtered(Order.objects.select_related('customer_id'), data)
 
@@ -185,6 +198,9 @@ ITEM_REPORT_SORT = {
 
 class OrderItemFilterAPIView(APIView):
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         data = request.data
         cancelled = Q(item_status='Cancelled')
         rows = (
@@ -223,6 +239,9 @@ CUSTOMER_REPORT_FIELDS = (
 
 class CustomerReportAPI(APIView):
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'reports')
+        if denied is not None:
+            return denied
         completed = Q(order__payment_status='Completed')
         cancelled = Q(order__order_status='Cancelled')
         customers = CustomerDetail.objects.annotate(

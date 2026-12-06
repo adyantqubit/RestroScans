@@ -43,7 +43,7 @@ function ExpenseDateInput({ value, onChange, required = false }) {
 }
 
 
-export default function Expenses({ staffMode = false }) {
+export default function Expenses({ staffMode = false, canEditExpenses = false }) {
   const expenseClient = staffMode ? {
     get: (url, options = {}) => {
       const session = JSON.parse(sessionStorage.getItem('restroStaffSession') || 'null');
@@ -159,9 +159,10 @@ export default function Expenses({ staffMode = false }) {
   const updateFilter = (key, value) => { setPage(1); setFilters(prev => ({ ...prev, [key]: value })); };
   const resetForm = () => { setEditing(null); setForm({ ...emptyForm(), paid_by: staffMode ? (staff[0]?.name || '') : '' }); setExistingInvoiceUrl(''); };
 
+  const canEdit = !staffMode || canEditExpenses;
   const save = async (event) => {
     event.preventDefault();
-    if (staffMode && editing) return;
+    if (staffMode && editing && !canEditExpenses) return;
     setSaving(true); setError(''); setMessage('');
     try {
       const data = new FormData();
@@ -173,10 +174,10 @@ export default function Expenses({ staffMode = false }) {
           data.append(key, value == null ? '' : String(value));
         }
       });
-      if (staffMode) {
+      if (staffMode && !editing) {
         data.set('paid_by', staff[0]?.name || 'Staff');
       }
-      if (editing && !staffMode) await expenseClient.patch(`/api/v1/expenses/${editing}/`, data);
+      if (editing && canEdit) await expenseClient.patch(`/api/v1/expenses/${editing}/`, data);
       else await expenseClient.post('/api/v1/expenses/', data);
       setMessage(editing ? 'Expense updated successfully.' : 'Expense added successfully.');
       resetForm(); setFormOpen(false); setPage(1); await loadRows();
@@ -195,7 +196,7 @@ export default function Expenses({ staffMode = false }) {
 
 
   const edit = (row) => {
-    if (staffMode) return;
+    if (staffMode && !canEditExpenses) return;
     setEditing(row.id);
     setForm({
       category_id: String(row.category_id), expense_nature: row.expense_nature || 'Direct',
@@ -208,7 +209,7 @@ export default function Expenses({ staffMode = false }) {
   };
 
   const remove = async (row) => {
-    if (staffMode) return;
+    if (staffMode && !canEditExpenses) return;
     if (!window.confirm(`Delete expense "${row.name}"?`)) return;
     try {
       await expenseClient.delete(`/api/v1/expenses/${row.id}/`);
@@ -303,7 +304,7 @@ export default function Expenses({ staffMode = false }) {
                 <label>Quantity<input type="number" min="0.01" step="0.01" placeholder="Optional" value={form.quantity} onChange={e => updateForm('quantity', e.target.value)} /></label>
                 <label>Party / Supplier Name<input maxLength="180" placeholder="Supplier or party name" value={form.party_name} onChange={e => updateForm('party_name', e.target.value)} /></label>
                 <label>Amount (₹) *<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={e => updateForm('amount', e.target.value)} /></label>
-                <label>Paid By *<input required readOnly={staffMode} list="rs-expenses-staff" maxLength="120" placeholder="Select or enter name" value={form.paid_by} onChange={e => updateForm('paid_by', e.target.value)} /><datalist id="rs-expenses-staff"><option value="Admin" />{staff.map(s => <option key={s.id} value={s.name} />)}</datalist></label>
+                <label>Paid By *<input required readOnly={staffMode && !editing} list="rs-expenses-staff" maxLength="120" placeholder="Select or enter name" value={form.paid_by} onChange={e => updateForm('paid_by', e.target.value)} /><datalist id="rs-expenses-staff"><option value="Admin" />{staff.map(s => <option key={s.id} value={s.name} />)}</datalist></label>
                 <label>Payment Type *<select required value={form.payment_type} onChange={e => updateForm('payment_type', e.target.value)}>{['Cash', 'UPI', 'Bank', 'Card', 'Cheque', 'Other'].map(p => <option key={p} value={p}>{p === 'Bank' ? 'Bank Transfer' : p}</option>)}</select></label>
                 {form.payment_type === 'Cheque' && <label>Cheque Number *<input required maxLength="100" placeholder="Enter cheque number" value={form.cheque_number} onChange={e => updateForm('cheque_number', e.target.value)} /></label>}
                 <label>Invoice Number<input maxLength="100" placeholder="Invoice / bill number" value={form.invoice_number} onChange={e => updateForm('invoice_number', e.target.value)} /></label>
@@ -312,7 +313,7 @@ export default function Expenses({ staffMode = false }) {
               </div>
               <div className="rs-expenses-actions"><button type="submit" disabled={saving}>{saving ? 'Saving...' : editing ? 'Update Expense' : 'Add Expense'}</button>{editing && <button type="button" className="rs-expenses-secondary" onClick={resetForm}>Cancel Edit</button>}</div>
             </form>
-            {!staffMode && <div className="rs-expenses-type-management">
+            {canEdit && <div className="rs-expenses-type-management">
               <div className="rs-expenses-add-type">
                 <input placeholder="New expense type (e.g. Grocery)" value={newCategory} onChange={e => setNewCategory(e.target.value)} maxLength="100" />
                 <button type="button" onClick={addCategory}>+ Add Expense Type</button>
@@ -340,7 +341,7 @@ export default function Expenses({ staffMode = false }) {
         <div className="rs-expenses-table-head"><div><h2>All Expense & Salary Payments</h2></div><button type="button" disabled={(registerType !== 'salary' && (loading || expenseFailed)) || (registerType !== 'regular' && (payrollLoading || payrollFailed))} onClick={exportCSV}>Export Excel</button></div>
         <div className="rs-expenses-filters"><label>From<ExpenseDateInput value={filters.start_date} onChange={value => updateFilter('start_date', value)} /></label><label>To<ExpenseDateInput value={filters.end_date} onChange={value => updateFilter('end_date', value)} /></label><label>Expense Type<select value={filters.category_id} onChange={e => updateFilter('category_id', e.target.value)}><option value="">All Types</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Classification<select value={filters.expense_nature} onChange={e => updateFilter('expense_nature', e.target.value)}><option value="">All Classifications</option><option value="Direct">Direct Expense</option><option value="Indirect">Indirect Expense</option></select></label><label>Payment<select value={filters.payment_type} onChange={e => updateFilter('payment_type', e.target.value)}><option value="">All Payments</option>{['Cash', 'UPI', 'Bank', 'Card', 'Cheque', 'Other'].map(p => <option key={p}>{p}</option>)}</select></label><label>Search<input placeholder="Description / Employee / Remark" value={filters.search} onChange={e => updateFilter('search', e.target.value)} /></label><button type="button" className="rs-expenses-secondary" onClick={() => { setFilters({ start_date: '', end_date: '', category_id: '', expense_nature: '', payment_type: '', search: '' }); setRegisterType('all'); setPage(1) }}>Clear Filter</button><label>Payment Register<select value={registerType} onChange={e => { setRegisterType(e.target.value); setPage(1); }}><option value="all">All Payments</option><option value="regular">Regular Expenses</option><option value="salary">Salary &amp; Advance</option></select></label></div>
         <div className="rs-expenses-scroll"><table><thead><tr><th>Date &amp; Time</th><th>Category</th><th>Description / Employee</th><th>Classification</th><th>Paid By / Source</th><th>Payment</th><th>Amount</th><th>Actions</th></tr></thead><tbody>
-          {visible.map((row, index) => <React.Fragment key={row.key}>{(index === 0 || categoryKey(visible[index - 1]) !== categoryKey(row)) && <tr className="rs-expenses-category-group"><th colSpan="6" scope="rowgroup">{row.kind === 'salary' ? 'Salary & Wages' : row.category}</th><th className="rs-expenses-group-total">{summaryLoading || summaryError ? '—' : money(groupTotals.get(categoryKey(row)) / 100)}</th><th></th></tr>}<tr className="rs-expenses-entry-row"><td className="rs-expenses-entry-date">{displayDate(row.kind === 'salary' ? row.date : row.expense_date)}{row.kind === 'regular' && <span className="rs-expenses-entry-time">{row.expense_time}</span>}</td><td aria-label={row.kind === 'salary' ? 'Salary & Wages' : row.category}></td><td><strong>{row.kind === 'salary' ? `${row.employee} · ${row.payrollKind}` : row.name}</strong>{row.kind === 'salary' && <small>{row.month || ''} · {row.payrollKind}</small>}{row.kind === 'regular' && row.remark && <small>{row.remark}</small>}</td><td>{row.kind === 'salary' ? 'Indirect Expense' : `${row.expense_nature || 'Direct'} Expense`}</td><td>{row.kind === 'salary' ? 'Staff & Payroll' : row.paid_by}</td><td>{row.kind === 'salary' ? row.mode : row.payment_type}</td><td className="rs-expenses-amount">{money(row.amount)}</td><td>{row.kind === 'salary' ? <button type="button" className="rs-expenses-edit" onClick={() => setDetailId(detailId === row.key ? null : row.key)}>{detailId === row.key ? 'Hide' : 'Details'}</button> : <>{!staffMode && <><button type="button" className="rs-expenses-edit" onClick={() => edit(row)}>Edit</button><button type="button" className="rs-expenses-delete" onClick={() => remove(row)}>Delete</button></>}<button type="button" className="rs-expenses-edit" onClick={() => setDetailId(detailId === row.key ? null : row.key)}>Details</button></>}</td></tr>{detailId === row.key && <tr><td colSpan="8"><div className="rs-expenses-payroll-detail"><strong>{row.kind === 'salary' ? `${row.employee} · ${row.payrollKind}` : row.name}</strong><span>Date: {displayDate(row.kind === 'salary' ? row.date : row.expense_date)}</span><span>Amount: {money(row.amount)}</span><span>Payment: {row.kind === 'salary' ? row.mode : row.payment_type}</span>{row.kind === 'regular' && row.payment_type === 'Cheque' && <span>Cheque Number: {row.cheque_number || '—'}</span>}<span>{row.kind === 'salary' ? `Salary Month: ${row.month || '—'}` : `Invoice: ${row.invoice_number || '—'}`}</span><span>Remark: {row.remark || '—'}</span>{row.kind === 'regular' && row.invoice_url && <a href={row.invoice_url} target="_blank" rel="noreferrer">View Invoice</a>}<span>Source: {row.kind === 'salary' ? 'Staff & Payroll (linked)' : 'Expense Management'}</span></div></td></tr>}</React.Fragment>)}
+          {visible.map((row, index) => <React.Fragment key={row.key}>{(index === 0 || categoryKey(visible[index - 1]) !== categoryKey(row)) && <tr className="rs-expenses-category-group"><th colSpan="6" scope="rowgroup">{row.kind === 'salary' ? 'Salary & Wages' : row.category}</th><th className="rs-expenses-group-total">{summaryLoading || summaryError ? '—' : money(groupTotals.get(categoryKey(row)) / 100)}</th><th></th></tr>}<tr className="rs-expenses-entry-row"><td className="rs-expenses-entry-date">{displayDate(row.kind === 'salary' ? row.date : row.expense_date)}{row.kind === 'regular' && <span className="rs-expenses-entry-time">{row.expense_time}</span>}</td><td aria-label={row.kind === 'salary' ? 'Salary & Wages' : row.category}></td><td><strong>{row.kind === 'salary' ? `${row.employee} · ${row.payrollKind}` : row.name}</strong>{row.kind === 'salary' && <small>{row.month || ''} · {row.payrollKind}</small>}{row.kind === 'regular' && row.remark && <small>{row.remark}</small>}</td><td>{row.kind === 'salary' ? 'Indirect Expense' : `${row.expense_nature || 'Direct'} Expense`}</td><td>{row.kind === 'salary' ? 'Staff & Payroll' : row.paid_by}</td><td>{row.kind === 'salary' ? row.mode : row.payment_type}</td><td className="rs-expenses-amount">{money(row.amount)}</td><td>{row.kind === 'salary' ? <button type="button" className="rs-expenses-edit" onClick={() => setDetailId(detailId === row.key ? null : row.key)}>{detailId === row.key ? 'Hide' : 'Details'}</button> : <>{canEdit && <><button type="button" className="rs-expenses-edit" onClick={() => edit(row)}>Edit</button><button type="button" className="rs-expenses-delete" onClick={() => remove(row)}>Delete</button></>}<button type="button" className="rs-expenses-edit" onClick={() => setDetailId(detailId === row.key ? null : row.key)}>Details</button></>}</td></tr>{detailId === row.key && <tr><td colSpan="8"><div className="rs-expenses-payroll-detail"><strong>{row.kind === 'salary' ? `${row.employee} · ${row.payrollKind}` : row.name}</strong><span>Date: {displayDate(row.kind === 'salary' ? row.date : row.expense_date)}</span><span>Amount: {money(row.amount)}</span><span>Payment: {row.kind === 'salary' ? row.mode : row.payment_type}</span>{row.kind === 'regular' && row.payment_type === 'Cheque' && <span>Cheque Number: {row.cheque_number || '—'}</span>}<span>{row.kind === 'salary' ? `Salary Month: ${row.month || '—'}` : `Invoice: ${row.invoice_number || '—'}`}</span><span>Remark: {row.remark || '—'}</span>{row.kind === 'regular' && row.invoice_url && <a href={row.invoice_url} target="_blank" rel="noreferrer">View Invoice</a>}<span>Source: {row.kind === 'salary' ? 'Staff & Payroll (linked)' : 'Expense Management'}</span></div></td></tr>}</React.Fragment>)}
           {!loading && !visible.length && <tr><td colSpan="8" className="rs-expenses-empty">No entries found for these filters.</td></tr>}{loading && <tr><td colSpan="8" className="rs-expenses-empty">Loading...</td></tr>}
         </tbody></table></div>
         <div className="rs-expenses-pagination"><span>Showing {combined.length ? (Math.min(page, pages) - 1) * pageSize + 1 : 0}–{Math.min(Math.min(page, pages) * pageSize, combined.length)} of {combined.length}</span><div><button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {Math.min(page, pages)} / {pages}</span><button disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Next</button></div></div>

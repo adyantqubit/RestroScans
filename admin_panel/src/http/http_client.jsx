@@ -11,14 +11,25 @@ const clientOptions = {
 const httpClient = axios.create(clientOptions);
 const refreshClient = axios.create(clientOptions);
 
+function staffSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem("restroStaffSession") || "null");
+  } catch (err) {
+    return null;
+  }
+}
+
 function storedTenant() {
   const tenant = localStorage.getItem("tenantName");
   if (tenant) return tenant;
   try {
-    return (JSON.parse(localStorage.getItem("tenantInfo") || "{}") || {}).tenant_name || "";
+    const named = (JSON.parse(localStorage.getItem("tenantInfo") || "{}") || {}).tenant_name || "";
+    if (named) return named;
   } catch (err) {
-    return "";
+    /* tenantInfo is optional; the staff session can still name the restaurant */
   }
+  const staff = staffSession();
+  return (staff && staff.tenant) || "";
 }
 
 httpClient.interceptors.request.use(
@@ -27,7 +38,8 @@ httpClient.interceptors.request.use(
     if (config.url && !/^(https?:)?\/\//i.test(config.url) && !config.url.startsWith("/")) {
       config.url = `/${config.url}`;
     }
-    const token = localStorage.getItem("token");
+    const staff = staffSession();
+    const token = localStorage.getItem("token") || (staff && staff.token) || "";
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

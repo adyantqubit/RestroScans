@@ -110,6 +110,7 @@ def _publish_after_commit(order, event_type, summary, event):
         'summary': summary,
         'actor': get_actor(),
         'event_id': getattr(event, 'id', None),
+        'created_at': event.created_at.isoformat() if event is not None and event.created_at else '',
     }
 
     def deliver():

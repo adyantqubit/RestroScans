@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import siteConfig from "../../../../config/config";
+import siteConfig, { tenantFromHost } from "../../../../config/config";
+import defaultLoginBackground from "../../../../assets/restroscans-login-bg.jpg";
 
-function tenantFromHost() {
-  const hostname = window.location.hostname.toLowerCase();
-  return hostname.endsWith(".restroscans.com") ? hostname.split(".")[0] : "";
+export function loginBackgroundStyle(customUrl) {
+  const image = customUrl || defaultLoginBackground;
+  const shade = customUrl
+    ? "linear-gradient(105deg, rgba(7,23,35,.65), rgba(9,48,54,.35)), "
+    : "";
+  return {
+    backgroundImage: `${shade}url(${JSON.stringify(image)})`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+  };
 }
 
 export default function useRestaurantLoginBackground(enteredTenant) {

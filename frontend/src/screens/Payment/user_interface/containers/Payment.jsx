@@ -8,6 +8,7 @@ import {
 } from "../../services/paymentService";
 import { useNavigate } from "react-router-dom";
 import Scanner from "../components/Scan";
+import { assetUrl } from "../../../../config/config";
 import cashPayment from "../../../../images/cashPayment.png";
 import scan from "../../../../images/scan.png";
 import { usePaymentState } from "../../usestate/paymentState";
@@ -164,7 +165,7 @@ export default function Payment() {
                 <Radio id="Cash" value="Cash">
                   <div className="payment_mode_container">
                     <div className="payment_mode_img_container">
-                      <img src={cashPayment} alt="Cash" style={{ width: "100%", height: "100%" }} />
+                      <img src={assetUrl(cashPayment)} alt="Cash" style={{ width: "100%", height: "100%" }} />
                     </div>
                     <span className="payment_mode_heading">Cash</span>
                   </div>
@@ -174,7 +175,7 @@ export default function Payment() {
                 <Radio id="Scanner" value="UPI" disabled={!details.upi_available}>
                   <div className="payment_mode_container">
                     <div className="payment_mode_img_container">
-                      <img src={scan} alt="UPI QR" style={{ width: "100%", height: "100%" }} />
+                      <img src={assetUrl(scan)} alt="UPI QR" style={{ width: "100%", height: "100%" }} />
                     </div>
                     <span className="payment_mode_heading">UPI QR</span>
                   </div>

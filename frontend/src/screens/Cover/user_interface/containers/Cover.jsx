@@ -2,7 +2,7 @@ import "../style/Cover.css";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { gettenantList } from '../../services/coverService';
-import siteConfig from "../../../../config/config";
+import { mediaUrl } from "../../../../config/config";
 import { useContext } from 'react';
 import { GlobalContext } from "../../../../context/Context";
 import GlobalColor from '../../../Theme/user_interface/containers/GlobalColor'
@@ -49,7 +49,7 @@ function Cover() {
   return (
     <>
       {isLoader == true ? <Loader /> :
-        <div style={{backgroundImage: tenantDetails ? `url(${siteConfig.siteURL + tenantDetails.restaurant_background_image})` : undefined,backgroundRepeat:"no-repeat",backgroundSize:"cover"}}>
+        <div style={{backgroundImage: mediaUrl(tenantDetails && tenantDetails.restaurant_background_image) ? `url(${mediaUrl(tenantDetails.restaurant_background_image)})` : undefined,backgroundRepeat:"no-repeat",backgroundSize:"cover"}}>
           <div><GlobalColor /></div>
           {tenantDetails ? <div
             className='front_page'
@@ -64,10 +64,10 @@ function Cover() {
               >
                 {tenantDetails.restaurant}
               </h3>
-              <img
-                src={siteConfig.siteURL + tenantDetails.restaurant_logo}
+              {mediaUrl(tenantDetails.restaurant_logo) ? <img
+                src={mediaUrl(tenantDetails.restaurant_logo)}
                 className="restaurant_logo" width='2%' onClick={goToNext}
-              />&nbsp;
+              /> : null}&nbsp;
             </div>
             <div className="front_child_div">
               <button onClick

@@ -113,7 +113,8 @@ class CashHandoverAPI(APIView):
         try:
             with transaction.atomic():
                 if action == 'give':
-                    if not owner: return Response({'error': 'Only admin can issue opening cash'}, status=403)
+                    if not owner and not employee.can_issue_cash:
+                        return Response({'error': 'Opening cash permission required'}, status=403)
                     receiver = StaffEmployee.objects.select_for_update().get(pk=request.data.get('receiver_id'), is_active=True)
                     if 'expenses' not in staff_permissions(receiver, request):
                         raise ValueError('Receiver requires Expenses & Cash Handover permission')

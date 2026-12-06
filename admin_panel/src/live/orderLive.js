@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import axios from 'axios';
 import API from '../http/http_client';
 import config from '../config/config';
+import { isPlacedOrder } from './orderAlerts';
 
 const STORE = 'orderNotices';
 const ORDER_SCREENS = [
@@ -36,8 +37,41 @@ export function markNoticesSeen() {
   window.dispatchEvent(new Event('order-notices'));
 }
 
+let chimeContext = null;
+
+export function playChime(kind) {
+  if (typeof window === 'undefined') return;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  if (!chimeContext) chimeContext = new AudioContext();
+  if (chimeContext.state === 'suspended') chimeContext.resume();
+  const notes = kind === 'kitchen' ? [523, 784] : [392, 523];
+  notes.forEach((frequency, index) => {
+    const start = chimeContext.currentTime + index * 0.16;
+    const tone = chimeContext.createOscillator();
+    const level = chimeContext.createGain();
+    tone.type = 'sine';
+    tone.frequency.value = frequency;
+    level.gain.setValueAtTime(0.0001, start);
+    level.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+    level.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+    tone.connect(level).connect(chimeContext.destination);
+    tone.start(start);
+    tone.stop(start + 0.24);
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    if (!chimeContext) chimeContext = new AudioContext();
+    if (chimeContext.state === 'suspended') chimeContext.resume();
+  });
+}
+
 function remember(event) {
-  if (isOrderScreen(window.location.pathname)) return;
+  if (!isPlacedOrder(event) && isOrderScreen(window.location.pathname)) return;
   const notices = readNotices().filter((notice) => notice.id !== event.id);
   notices.unshift({ ...event, seen: false });
   sessionStorage.setItem(STORE, JSON.stringify(notices.slice(0, 40)));
@@ -184,9 +218,9 @@ export function useStaffOrderLive(session, enabled = true) {
           const id = Number(payload.event_id || 0);
           if (id && id <= lastId) return;
           if (id) lastId = id;
-          window.dispatchEvent(new CustomEvent('order-live', {
-            detail: { ...payload, id: id || Date.now() },
-          }));
+          const event = { ...payload, id: id || Date.now() };
+          window.dispatchEvent(new CustomEvent('order-live', { detail: event }));
+          remember(event);
         });
         stream.addEventListener('reservation-change', (message) => {
           if (stopped) return;

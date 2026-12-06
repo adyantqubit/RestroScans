@@ -4,7 +4,7 @@ import style from "../style/popupDetail.module.css"
 import { AiOutlineClose } from "react-icons/ai"
 import { GlobalContext } from '../../../../context/Context'
 import { message } from 'antd';
-import config from '../../../../config/config'
+import { assetUrl, mediaUrl } from '../../../../config/config'
 import vegIcon from '../../../../images/veg_icon.png'
 import nonVegIcon from '../../../../images/nonveg_icon.png'
 import {
@@ -154,7 +154,7 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
                             Item Details & Customization
                         </div>
                         <div className="rs-popup-overview">
-                            <img src={config.siteURL + item.icon} alt={item.name || "Menu item"} className="rs-popup-hero" />
+                            {mediaUrl(item.icon) ? <img src={mediaUrl(item.icon)} alt={item.name || "Menu item"} className="rs-popup-hero" /> : null}
                             <div className="rs-popup-overview-copy">
                                 <h3>{item.name}</h3>
                                 <span>{item.item_type === "Veg" ? "🟢 Vegetarian" : item.item_type === "Other" ? "Menu item" : "🔴 Non-Vegetarian"}</span>
@@ -164,15 +164,14 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
                         <div className={style.detailContainer}>
                             {item.discounted_full_price > 0 ? <div className={style.card} >
                                 <RemoveItem item={item} size={sizeSelected} currentSize="Full Plate" setSizeSlelected={setSizeSlelected} setQuantityFull={setQuantityFull} />
-                                {bestSeller?.filter(b => b.item == item.id).length > 0 ? <div className={style.ribbon}>Best Seller</div> : null}
 
                                 <div className={style.imgContainer}>
-                                    <img alt="" src={config.siteURL + item.icon} className={style.img} />
+                                    {mediaUrl(item.icon) ? <img alt="" src={mediaUrl(item.icon)} className={style.img} /> : null}
                                     {item.item_type == "Veg" ?
-                                        <img alt="" src={vegIcon} className={style.type_img} />
+                                        <img alt="" src={assetUrl(vegIcon)} className={style.type_img} />
                                         :
                                         item.item_type == "Other" ? null :
-                                            <img alt="" src={nonVegIcon} className={style.type_img} />}
+                                            <img alt="" src={assetUrl(nonVegIcon)} className={style.type_img} />}
                                 </div>
                                 <div className={style.infomation}>
 
@@ -203,14 +202,13 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
                             </div> : null}
                             {item.discounted_half_price > 0 && colors.allow_half_price ? <div className={style.card} >
                                 <RemoveItem item={item} size={sizeSelected} currentSize="Half Plate" setSizeSlelected={setSizeSlelected} setQuantityHalf={setQuantityHalf} />
-                                {bestSeller?.filter(b => b.item == item.id).length > 0 ? <div className={style.ribbon}>Best Seller</div> : null}
                                 <div className={style.imgContainer}>
-                                    <img alt="" src={config.siteURL + item.icon} className={style.img} />
+                                    {mediaUrl(item.icon) ? <img alt="" src={mediaUrl(item.icon)} className={style.img} /> : null}
                                     {item.item_type == "Veg" ?
-                                        <img alt="" src={vegIcon} className={style.type_img} />
+                                        <img alt="" src={assetUrl(vegIcon)} className={style.type_img} />
                                         :
                                         item.item_type == "Other" ? null :
-                                            <img alt="" src={nonVegIcon} className={style.type_img} />}
+                                            <img alt="" src={assetUrl(nonVegIcon)} className={style.type_img} />}
                                 </div>
                                 <div className={style.infomation}>
 

@@ -5,6 +5,7 @@ import RecordPage from "../../../../components/RecordPage/RecordPage";
 import { loadReservations, saveReservation } from "../../services/tableReservationService";
 import ReservationForm from "../components/ReservationForm";
 import style from "../style/book.module.css";
+import { formatInDate } from "../../../../utils/indiaDate";
 
 const STATUS_FILTERS = [
   { value: "all", label: "All statuses" },
@@ -31,7 +32,7 @@ function dayLabel(value) {
   if (!value) return "No date";
   const parsed = new Date(`${value}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return `${parsed.toLocaleDateString("en-IN", { weekday: "short" })}, ${formatInDate(value)}`;
 }
 
 export default function ReservationList() {

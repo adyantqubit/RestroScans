@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from "react";
 import { getSocialLinks } from '../../services/footerService';
-import config from "../../../../config/config";
+import { mediaUrl } from "../../../../config/config";
 import style from "../style/SocialLinks.module.css";
 import { useSocialLinksState } from "../../usestate/socialLinksState";
 import { GlobalContext } from "../../../../context/Context";
@@ -18,28 +18,30 @@ export default function SocialLinks() {
   const getSocialData = async () => {
     var tenant = localStorage.getItem("tenantName");
     const response = await getSocialLinks(tenant);
-    if (response.msg) {
-      setSocialLinkObjs(response.social);
+    if (response && response.msg) {
+      setSocialLinkObjs(Array.isArray(response.social) ? response.social : []);
     }
   };
 
+  const links = Array.isArray(socialObjs) ? socialObjs : [];
+
   return (
     <>
-      {socialEnabled && socialObjs.length > 0 && (
+      {socialEnabled && links.length > 0 && (
         <div
           className={style.SocialLinksContaner}
           style={{
-            justifyContent: socialObjs.length <= 7 ? "center" : "unset",
+            justifyContent: links.length <= 7 ? "center" : "unset",
           }}
         >
-          {socialObjs.map((socialData, index) => (
+          {links.map((socialData, index) => (
             <div id={index} className={style.iconContainer}>
               <a href={socialData.social_media_link} target="_blank">
-                <img
-                  src={config.staticBaseURL + socialData.social_media_icon}
+                {mediaUrl(socialData.social_media_icon) ? <img
+                  src={mediaUrl(socialData.social_media_icon)}
                   alt="social link"
                   className={style.socialImg}
-                />
+                /> : null}
               </a>
             </div>
           ))}

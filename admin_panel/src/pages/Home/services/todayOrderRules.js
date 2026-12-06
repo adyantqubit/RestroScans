@@ -6,9 +6,9 @@
 export const ORDER_TABS = [
   { id: 'newly_placed', key: 'Newly_placed', label: 'Placed', listKey: 'todays_newly_placed_orders', fade: false },
   { id: 'pending_order', key: 'Pending', label: 'Confirm', listKey: 'todays_pending_orders', fade: false },
+  { id: 'cooked_order', key: 'Cooked', label: 'Cooked', listKey: 'todays_cooked_orders', fade: false },
   { id: 'served_order', key: 'Served', label: 'Served', listKey: 'todays_served_orders', fade: false },
-  { id: 'paid_order', key: 'Paid', label: 'Paid', listKey: 'todays_paid_orders', fade: false },
-  { id: 'completed', key: 'Completed', label: 'Completed', listKey: 'todays_completed_orders', fade: true },
+  { id: 'paid_order', key: 'Paid', label: 'Paid', listKey: 'todays_paid_orders', fade: true },
   { id: 'cancelled', key: 'Cancelled', label: 'Cancelled', listKey: 'todays_cancelled_orders', fade: true },
 ];
 
@@ -16,6 +16,16 @@ export const DEFAULT_TAB_KEY = 'Newly_placed';
 
 export function tabByKey(key) {
   return ORDER_TABS.find((tab) => tab.key === key);
+}
+
+// Where an order sits on the floor after a status change, so the table stays on screen.
+export function tabKeyForStatus(status) {
+  if (status === 'Placed') return 'Newly_placed';
+  if (status === 'Confirm') return 'Pending';
+  if (status === 'Cooked') return 'Cooked';
+  if (status === 'Served') return 'Served';
+  if (status === 'Cancelled') return 'Cancelled';
+  return null;
 }
 
 const ORANGE = 'rgba(255, 206, 115, 1)';
@@ -78,5 +88,5 @@ export function ticketSummary(items) {
 }
 
 export function tableStillSeated(order) {
-  return Boolean(order) && order.order_status !== 'Cancelled' && order.payment_status !== 'Completed';
+  return Boolean(order) && order.order_status !== 'Cancelled' && order.payment_status !== 'Completed' && order.payment_status !== 'Paid';
 }

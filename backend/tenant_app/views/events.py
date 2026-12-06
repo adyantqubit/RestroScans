@@ -1,3 +1,4 @@
+from django.db import connection
 from rest_framework.views import APIView
 
 from admin_app.authentication import staff_identity_for_tenant
@@ -12,12 +13,18 @@ class OrderEventsAPI(APIView):
     """Changes since `after` for one order, or for the whole restaurant when staff is signed in."""
 
     def get(self, request, tenant):
+        current = getattr(request, 'tenant', None)
+        if connection.needs_rollback:
+            connection.rollback()
+        if current is not None and getattr(current, 'schema_name', '') not in ('', 'public'):
+            connection.set_tenant(current)
         try:
             after = int(request.GET.get('after') or 0)
         except (TypeError, ValueError):
             after = 0
         order_id = (request.GET.get('order_id') or '').strip()
-        queryset = OrderEvent.objects.select_related('order').filter(id__gt=after).order_by('id')
+        recent = request.GET.get('recent') in ('1', 'true')
+        queryset = OrderEvent.objects.select_related('order').filter(id__gt=after).order_by('-id' if recent else 'id')
         if order_id:
             order = Order.objects.select_related('customer_id').filter(order_id=order_id).first()
             if order is not None:
@@ -27,10 +34,11 @@ class OrderEventsAPI(APIView):
             return api_response(False, 'Sign in required.', status_code=401)
 
         events = []
-        for event in queryset[:100]:
+        for event in queryset[:40 if recent else 100]:
             events.append({
                 'id': event.id,
                 'event_type': event.event_type,
+                'order_pk': event.order_id,
                 'order_id': event.order.order_id,
                 'order_status': event.order_status,
                 'payment_status': event.payment_status,

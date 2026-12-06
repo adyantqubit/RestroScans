@@ -108,7 +108,7 @@ class TenantAdminForm(forms.ModelForm):
 @admin.register(Tenant)
 class TenantAdmin(admin.ModelAdmin):
     form = TenantAdminForm
-    list_display=("id","restaurant_name","tenant_name","Subscribe_plan","created_at")
+    list_display=("id","restaurant_name","tenant_name","Subscribe_plan","subscription_status","subscription_ends_on","created_at")
     # Added by - Ashish Dewangan on 24-04-2023
     # Reason - To make columns clickable. So that the user can navigate to details of this row
     list_display_links = ("id","restaurant_name","tenant_name","created_at")

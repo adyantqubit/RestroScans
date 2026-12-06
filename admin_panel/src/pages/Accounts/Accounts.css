@@ -1,0 +1,129 @@
+.rs-expenses.accounts {
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.accounts .accountsHeader {
+    display: block;
+}
+
+.accounts .accountsHeader p {
+    max-width: 850px;
+    line-height: 1.6;
+}
+
+.accounts .accountsFields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.accounts .accountsRange {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    gap: 16px;
+    align-items: end;
+}
+
+.accounts .accountsFields>label,
+.accounts .accountsRange>label,
+.accounts .rs-expenses-card {
+    min-width: 0;
+}
+
+.accounts .accountsFilter {
+    max-width: 240px;
+    margin-bottom: 18px;
+}
+
+.accounts .accountsTotals {
+    margin-bottom: 0;
+}
+
+.accounts .accountsTable {
+    min-width: 650px;
+}
+
+.accounts .accountsTable td {
+    padding: 8px 13px;
+    vertical-align: middle;
+}
+
+.accounts .accountsTable th,
+.accounts .accountsTable td {
+    white-space: nowrap;
+}
+
+.accounts .accountsTable td:nth-child(2) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.accounts .accountsBalanceRow td {
+    font-weight: 700;
+    background: var(--table-row-alt-bg);
+}
+
+.accounts .accountsNote {
+    color: var(--success-color);
+    margin-top: 10px;
+}
+
+.accounts .rs-expenses-scroll {
+    max-width: 100%;
+}
+
+.accounts .inDate .inDateButton {
+    background: var(--button-primary);
+    color: var(--btn-text-color);
+}
+
+@media (max-width: 900px) {
+    .accounts .accountsFields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+
+    .accounts .accountsFields,
+    .accounts .accountsRange {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .accounts .accountsFilter {
+        max-width: none;
+    }
+
+    .accounts .accountsRange>button {
+        width: 100%;
+    }
+}
+
+/* Accounts summary cards */
+.accounts .rs-expenses-summary-tile {
+    background: #fff;
+    border: 1px solid #e6edf3;
+    color: #152c47;
+    box-shadow: 0 4px 18px #102b4910;
+}
+
+.accounts .rs-expenses-summary-tile span {
+    color: #6a7a90;
+}
+
+.accounts .rs-expenses-summary-tile strong {
+    color: #152c47;
+}
+@media (max-width: 1100px) {
+  .accounts .accountsFields > label, .accounts .accountsRange > label, .accounts .rs-expenses-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .accounts .rs-expenses-scroll { overflow-x: auto; }
+  .accounts .accountsTotals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .accounts .inDate { min-width: 0; max-width: 100%; }
+}
+@media (max-width: 650px) {
+  .accounts .accountsFields, .accounts .accountsRange { grid-template-columns: minmax(0, 1fr); }
+  .accounts .accountsFilter { width: 100%; }
+}

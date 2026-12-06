@@ -48,11 +48,15 @@ from .views.manual_payment import RestaurantUPISettingsAPI, ManualPaymentVerific
 from tenant_app.views.cash_handover import CashHandoverAPI
 
 from .views.announcements import StaffAnnouncementAPI, StaffLiveTicketAPI
+from .views.accounts import AccountsAPI
+from .views.customer_broadcast import CustomerBroadcastAPI
 
 urlpatterns = [
     path("item-complaint/", ItemComplaintAPI.as_view()),
     path("staff-announcements/", StaffAnnouncementAPI.as_view()),
     path("staff-announcements/<int:pk>/", StaffAnnouncementAPI.as_view()),
+    path("customer-broadcast/", CustomerBroadcastAPI.as_view()),
+    path("accounts/", AccountsAPI.as_view()),
     path("staff-live-ticket/", StaffLiveTicketAPI.as_view()),
     path("invoice/share/<str:token>/", shared_invoice, name="shared-invoice"),
     path('cash-handover/', CashHandoverAPI.as_view()),

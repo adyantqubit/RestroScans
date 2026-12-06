@@ -4,8 +4,10 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.login_guard import clear_failures, client_bucket, record_failure, too_many_attempts
+
 from . import password_reset
-from .authentication import ROLE_OWNER, decode_refresh_token, issue_tokens
+from .authentication import ROLE_OWNER, decode_refresh_token, identity_still_active, issue_tokens
 from .models import (
     AppSetting,
     CustomerFeedback,
@@ -64,9 +66,17 @@ class RestaurantRegistartionView(APIView):
 class RestaurantLoginView(APIView):
     def post(self, request):
         email = (request.data.get('email') or '').strip().lower()
+        bucket = client_bucket(request, 'owner', email)
+        if too_many_attempts(bucket):
+            return Response(
+                {'invalid': 'Too many sign-in attempts. Please wait 15 minutes and try again.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         restaurant = RestaurantRequest.objects.filter(email__iexact=email).first()
         if not restaurant or not check_password(request.data.get('password') or '', restaurant.password):
+            record_failure(bucket)
             return Response({'invalid': 'Invalid Email or Password'}, status=status.HTTP_401_UNAUTHORIZED)
+        clear_failures(bucket)
 
         tenant = Tenant.objects.filter(restaurant_name=restaurant.id).values().first()
         if not restaurant.is_active or tenant is None:
@@ -77,8 +87,13 @@ class RestaurantLoginView(APIView):
         for field in SENSITIVE_RESTAURANT_FIELDS:
             user_data.pop(field, None)
 
-        from admin_app.plan_catalog import codes_for_tenant
+        from admin_app.plan_catalog import codes_for_tenant, subscription_ended
         tenant_obj = Tenant.objects.filter(pk=tenant['id']).first()
+        if subscription_ended(tenant_obj):
+            return Response(
+                {'notAproved': 'This restaurant subscription has ended. Renew it to continue.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         return Response({
             'token': access_token,
@@ -185,6 +200,11 @@ class ValidateToken(APIView):
         except Exception:
             return Response(
                 {'success': False, 'message': 'Your session has expired. Please sign in again.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        if not identity_still_active(identity):
+            return Response(
+                {'success': False, 'message': 'This account is no longer active. Please sign in again.'},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         access, refresh = issue_tokens(identity.user_id, identity.role, identity.tenant)

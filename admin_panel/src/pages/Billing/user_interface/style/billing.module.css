@@ -349,3 +349,4 @@
     }
   
 }
+@media screen and (max-width: 600px) { .billingContainer { max-width: 100%; box-sizing: border-box; } }

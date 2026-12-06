@@ -6,9 +6,13 @@ from ..models import *
 from admin_app.models import *
 from ..serializers import *
 from common.listing import list_page
+from .workforce import require_staff_permission
 
 class getCustomerList(APIView):
     def get(self,request,tenant):
+        denied = require_staff_permission(request, 'customers')
+        if denied is not None:
+            return denied
         allCustomers = CustomerDetail.objects.all().order_by("-id")
         ordersSerializer=CustomerDetailSerializer(allCustomers, many=True)
         return Response ({"msg":"success", "allCustomers": ordersSerializer.data})
@@ -18,6 +22,9 @@ class CustomerAPI(APIView):
     # Added by Ashish Dewangan on 05-06-2023
     # Reason - To get count of cutomers
     def get(self,request,tenant):
+         denied = require_staff_permission(request, 'customers')
+         if denied is not None:
+             return denied
          cutomersCount=CustomerDetail.objects.all().count() 
          return Response({
             "msg":"success",
@@ -29,6 +36,9 @@ class CustomerAPI(APIView):
     # Added by - Ashish Dewangan on 05-06-2023
     # Reason - To get list of customers using backend pagination.
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'customers')
+        if denied is not None:
+            return denied
         rows, total = list_page(
             CustomerDetail.objects.all(), request.data,
             ('last_customer_name', 'contact_number', 'loyality_points'),

@@ -46,12 +46,12 @@
     background: currentColor
 }
 
-/* Keep the heading and every order row on exactly the same 14-column grid.
+/* Keep the heading and every order row on exactly the same 15-column grid.
    A fixed table width permits horizontal scrolling instead of column drift. */
 .rsAlignedOrdersTable {
     width: max-content;
     min-width: 100%;
-    --rs-orders-columns: 46px 56px 108px 190px 136px 112px 96px 72px 72px 108px 104px 92px 92px 92px
+    --rs-orders-columns: 46px 56px 108px 190px 136px 112px 96px 80px 72px 72px 108px 104px 92px 92px 92px
 }
 
 .rsAlignedOrdersTable [class*="tableHeadingContainer"],
@@ -106,14 +106,14 @@
 
 /* Final: full-size waiter text in the Table No. column; no narrow badge. */
 .rsAlignedOrdersTable {
-    --rs-orders-columns: 46px 56px 108px 230px 136px 112px 96px 72px 72px 108px 104px 92px 92px 92px !important;
-    min-width: 1510px !important
+    --rs-orders-columns: 46px 56px 108px 230px 136px 112px 96px 80px 72px 72px 108px 104px 92px 92px 92px !important;
+    min-width: 1590px !important
 }
 
 .rsAlignedOrdersTable [class*="tableHeadingContainer"],
 .rsAlignedOrdersTable [class*="tableData"]:not([class*="tableDataContainer"]) {
     grid-template-columns: var(--rs-orders-columns) !important;
-    min-width: 1510px !important
+    min-width: 1590px !important
 }
 
 .rsAlignedOrdersTable [class*="tableNoColumn"]:has(.rsOrderTableLocation) {
@@ -164,7 +164,7 @@
 }
 
 .rsAlignedOrdersTable [class*="tableDataContainer"] {
-    min-width: 1510px !important
+    min-width: 1590px !important
 }
 
 /* Compact admin-only creator metadata; shared table structure stays unchanged. */

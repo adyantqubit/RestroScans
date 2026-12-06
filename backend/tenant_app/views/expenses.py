@@ -46,6 +46,16 @@ def notify_cash_expense(request, expense):
             logger.exception('Cash expense SSE notification failed')
     transaction.on_commit(publish)
 
+def expense_editor(request):
+    """Create stays with the Expenses permission. Edit, delete and categories need the extra switch."""
+    is_owner, employee, denied = expense_actor(request)
+    if denied is not None:
+        return denied
+    if is_owner or employee.can_edit_expenses:
+        return None
+    return Response({'error': 'Expense editing permission required'}, status=403)
+
+
 def guard(request):
     tenant = getattr(request, 'tenant', None)
     if not tenant or tenant.schema_name == 'public':
@@ -162,7 +172,7 @@ def validated_payload(data, existing=None):
     invoice_date = getattr(existing, 'invoice_date', None) if existing else None
     party_name = str(field('party_name'))[:180].strip()
     invoice_number = str(field('invoice_number'))[:100].strip()
-    return dict(category=category, expense_nature=nature, sub_type=None, party_name=party_name,
+    return dict(category=category, expense_nature=nature, sub_type=subtype, party_name=party_name,
                 invoice_number=invoice_number, invoice_date=invoice_date,
                 name=name, paid_by=paid_by, amount=amount, quantity=quantity,
                 expense_date=expense_date, expense_time=expense_time, payment_type=payment_type, cheque_number=cheque_number,
@@ -176,7 +186,7 @@ class ExpenseCategoriesAPI(APIView):
         return Response({'results': [category_data(c) for c in ExpenseCategory.objects.all()]})
 
     def post(self, request):
-        denied = guard(request)
+        denied = expense_editor(request)
         if denied is not None: return denied
         name = str(request.data.get('name', '')).strip()
         if not name or len(name) > 100:
@@ -191,7 +201,7 @@ class ExpenseCategoriesAPI(APIView):
 
 class ExpenseSubTypesAPI(APIView):
     def get(self, request):
-        denied = guard(request)
+        denied = expense_editor(request)
         if denied is not None: return denied
         qs = ExpenseSubType.objects.select_related('category').all()
         category = request.query_params.get('category_id')
@@ -199,7 +209,7 @@ class ExpenseSubTypesAPI(APIView):
         return Response({'results': [subtype_data(item) for item in qs]})
 
     def post(self, request):
-        denied = guard(request)
+        denied = expense_editor(request)
         if denied is not None: return denied
         name = str(request.data.get('name', '')).strip()
         try:
@@ -257,7 +267,7 @@ class ExpensesAPI(APIView):
 
 class ExpenseDetailAPI(APIView):
     def patch(self, request, pk):
-        denied = guard(request)
+        denied = expense_editor(request)
         if denied is not None: return denied
         try:
             validate_invoice(request.FILES.get('invoice_file'))
@@ -288,7 +298,7 @@ class ExpenseDetailAPI(APIView):
             return Response({'error': 'Invalid expense details: ' + str(exc)}, status=400)
 
     def delete(self, request, pk):
-        denied = guard(request)
+        denied = expense_editor(request)
         if denied is not None: return denied
         with transaction.atomic():
             obj = RestaurantExpense.objects.select_for_update().filter(pk=pk).first()

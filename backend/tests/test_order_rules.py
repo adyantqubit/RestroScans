@@ -14,7 +14,9 @@ from django.core.exceptions import ValidationError  # noqa: E402
 from django.db import models  # noqa: E402
 from tenant_app import models as tm  # noqa: E402
 from tenant_app.services import order_rules  # noqa: E402
-from tenant_app.services.pricing import line_price, parse_discount  # noqa: E402
+from tenant_app.services.order_rules import enforce_status_transition
+from tenant_app.services.order_service import cart_line_price  # noqa: E402
+from tenant_app.services.pricing import line_price, offer_discount_for_item, parse_discount  # noqa: E402
 
 RUPEES = 'Discount in (₹)'
 PERCENT = 'Discount in (%)'
@@ -38,9 +40,14 @@ class OrderSaveRulesTests(unittest.TestCase):
         if initial is not None:
             order._initial_values.update(initial)
 
-        self.customer_updates = []
+        self.customer_saves = []
         customers = mock.MagicMock()
-        customers.filter.return_value.update.side_effect = lambda **kw: self.customer_updates.append(kw)
+        customers.select_for_update.return_value.get.return_value = order.customer_id
+
+        def remember_save(*args, **kwargs):
+            self.customer_saves.append((order.customer_id.loyality_points, kwargs.get('update_fields')))
+
+        order.customer_id.save = remember_save
         settings_manager = mock.MagicMock()
         settings_manager.first.return_value = setting
         with mock.patch.object(models.Model, 'save', lambda *a, **k: None), \
@@ -76,21 +83,49 @@ class OrderSaveRulesTests(unittest.TestCase):
         order = self.save(None, total=11.0, final_amount=13.0)
         self.assertEqual((order.total, order.final_amount), (11.0, 13.0))
 
-    def test_first_loyalty_use_takes_points(self):
+    def test_pending_order_previews_loyalty_without_taking_points(self):
         setting = make_setting(allow_loyality_points=True, per_loyality_point_value=2)
         order = self.save(setting, points=20, apply_loyality_point=5, initial={'apply_loyality_point': 5})
         self.assertEqual(order.loyality_point_price, 10.0)
         self.assertEqual(order.loyality_point_status, 'is used')
-        self.assertEqual(self.customer_updates, [{'loyality_points': 15}])
+        self.assertEqual(order.customer_id.loyality_points, 20)
+        self.assertEqual(self.customer_saves, [])
 
     def test_completed_order_earns_points_once(self):
         setting = make_setting(allow_loyality_points=True, amount_for_single_loyality_point=100)
         order = self.save(setting, points=4, payment_status='Completed', final_amount=350.0,
                           initial={'payment_status': 'Pending'})
         self.assertTrue(order.loyality_point_calculated)
-        self.assertEqual(self.customer_updates, [{'loyality_points': 7}])
+        self.assertEqual(self.customer_saves, [(7, ['loyality_points'])])
         self.assertTrue(order.send_notifications_on_payment_update)
         self.assertIsNotNone(order.payment_confirmation_date_time)
+
+    def test_partial_save_still_writes_loyalty_settlement(self):
+        setting = make_setting(allow_loyality_points=True, amount_for_single_loyality_point=100)
+        values = dict(id=7, order_id='ABC1', sub_total=100.0, discount_rupees=0.0, discount_percentage=0.0,
+                      loyality_point_price=0.0, loyality_point_status='not used', apply_loyality_point=0,
+                      order_status='Served', payment_status='Completed', table_number='1', final_amount=100.0)
+        order = tm.Order(**values)
+        order.customer_id = tm.CustomerDetail(id=1, contact_number='9999999999', loyality_points=4)
+        order._initial_values.update({'payment_status': 'Pending'})
+        order.customer_id.save = lambda *args, **kwargs: None
+        captured = {}
+
+        def capture(this, *args, **kwargs):
+            captured.update(kwargs)
+
+        settings_manager = mock.MagicMock()
+        settings_manager.first.return_value = setting
+        customers = mock.MagicMock()
+        customers.select_for_update.return_value.get.return_value = order.customer_id
+        with mock.patch.object(models.Model, 'save', capture), \
+                mock.patch.object(tm.Setting, 'objects', settings_manager), \
+                mock.patch.object(tm.CustomerDetail, 'objects', customers), \
+                mock.patch.object(tm.OrderItem, 'objects', mock.MagicMock()):
+            order.save(update_fields=['payment_status'])
+        self.assertIn('loyality_point_calculated', captured['update_fields'])
+        self.assertIn('final_amount', captured['update_fields'])
+        self.assertTrue(order.loyality_point_calculated)
 
     def test_status_and_table_change_flags(self):
         order = self.save(make_setting(), order_status='Confirm', table_number='5',
@@ -113,6 +148,14 @@ class OrderValidationTests(unittest.TestCase):
     def test_paid_order_cannot_get_discount(self):
         with self.assertRaises(ValidationError):
             order_rules.validate_order(self.order(payment_status='Paid', discount_rupees=5.0))
+        with self.assertRaises(ValidationError):
+            order_rules.validate_order(self.order(payment_status='Completed', discount_rupees=5.0))
+
+    def test_settled_order_cannot_apply_more_points(self):
+        with self.assertRaises(ValidationError):
+            order_rules.validate_order(self.order(payment_status='Paid', apply_loyality_point=1))
+        with self.assertRaises(ValidationError):
+            order_rules.validate_order(self.order(payment_status='Completed', apply_loyality_point=1))
 
     def test_cannot_apply_more_points_than_balance(self):
         with self.assertRaises(ValidationError):
@@ -128,8 +171,54 @@ class PricingTests(unittest.TestCase):
 
     def test_unparsable_discount_counts_as_zero(self):
         self.assertEqual(parse_discount('10'), 10.0)
+        self.assertEqual(parse_discount('10%'), 10.0)
+        self.assertEqual(parse_discount('150'), 100.0)
         self.assertEqual(parse_discount(''), 0.0)
         self.assertEqual(parse_discount('ten'), 0.0)
+
+
+class OfferApplicationTests(unittest.TestCase):
+    def test_banner_text_reaches_the_cart_line(self):
+        rows = mock.Mock()
+        rows.values_list.return_value.first.return_value = '10%'
+        with mock.patch('tenant_app.services.pricing.apps.get_model') as get_model:
+            get_model.return_value.objects.filter.return_value = rows
+            self.assertEqual(offer_discount_for_item(4), 10.0)
+
+        item = SimpleNamespace(id=4, name='Paneer Tikka', price_full=200, price_half=120)
+        with mock.patch('tenant_app.services.order_service.offer_discount_for_item', return_value=10.0):
+            self.assertEqual(cart_line_price(item, 'Full', 2), 360.0)
+            self.assertEqual(cart_line_price(item, 'Half', 1), 108.0)
+
+        with mock.patch('tenant_app.services.order_service.offer_discount_for_item', return_value=0.0):
+            self.assertEqual(cart_line_price(item, 'Full', 2), 400.0)
+
+
+class StatusTransitionTests(unittest.TestCase):
+    def order(self, current, previous, payment='Pending', pk=7):
+        order = tm.Order(order_status=current, payment_status=payment)
+        order.pk = pk
+        order._initial_values['order_status'] = previous
+        return order
+
+    def test_placed_can_be_accepted_and_cannot_skip_to_served(self):
+        enforce_status_transition(self.order('Confirm', 'Placed'))
+        with self.assertRaises(ValidationError):
+            enforce_status_transition(self.order('Served', 'Placed'))
+
+    def test_confirm_can_be_served_or_cooked(self):
+        enforce_status_transition(self.order('Served', 'Confirm'))
+        enforce_status_transition(self.order('Cooked', 'Confirm'))
+
+    def test_paid_order_cannot_be_cancelled(self):
+        with self.assertRaises(ValidationError):
+            enforce_status_transition(self.order('Cancelled', 'Served', payment='Paid'))
+
+    def test_new_order_must_start_placed(self):
+        fresh = tm.Order(order_status='Served')
+        fresh.pk = None
+        with self.assertRaises(ValidationError):
+            enforce_status_transition(fresh)
 
 
 if __name__ == '__main__':

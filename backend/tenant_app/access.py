@@ -117,7 +117,10 @@ Customer menu and ordering stay open. Restaurant management calls do not.
 """
 
 STAFF_ONLY_PREFIXES = {
+    'all-menus',
     'staff-announcements',
+    'customer-broadcast',
+    'accounts',
     'staff-live-ticket',
     'owner-dashboard',
     'waiter-tracking',
@@ -198,6 +201,40 @@ PUBLIC_WRITE_PREFIXES = {
     'order-events',
 }
 
+# A waiter token may call these. Each view still checks that employee's permissions.
+# Every other staff-only path is restaurant-admin only.
+WAITER_ALLOWED_PREFIXES = {
+    'workforce',
+    'owner-dashboard',
+    'waiter-tracking',
+    'expenses',
+    'cash-handover',
+    'staff-announcements',
+    'staff-live-ticket',
+    'manual-payment',
+    'order-events',
+    'all-menus',
+    'waiter-dashboard',
+    # The view still checks the job. A waiter without "customers" is refused there.
+    'all-customers',
+    'customers-count',
+    'customer-list',
+    'get_reservations_list',
+    'update-reservation',
+    'dashboard-data',
+    'reports',
+    'revenue-order-report',
+    'total-revenue-details',
+    'all-order-report-query',
+    'all-order-item-report-query',
+    'get-customer-report',
+    # Items permission still has to pass inside the view. Other staff cannot edit the menu.
+    'item-count',
+    'item-list-v2',
+    'item-details',
+    'get-categories',
+}
+
 
 def _relative(path):
     prefix = '/api/v1/'
@@ -226,3 +263,9 @@ def requires_staff_token(method, path):
     if method in ('GET', 'HEAD', 'OPTIONS'):
         return False
     return segment not in PUBLIC_WRITE_PREFIXES
+
+
+def waiter_may_call(path):
+    """True when a waiter token is allowed to reach this path. Owners are not limited here."""
+    segment = _segment(path)
+    return segment in WAITER_ALLOWED_PREFIXES

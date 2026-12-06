@@ -1,9 +1,9 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  FiHome, FiAlignLeft, FiAward, FiBarChart2, FiBookOpen, FiBox,
+  FiHome, FiAlignLeft, FiAward, FiBarChart2, FiBell, FiBookOpen, FiBox,
   FiCalendar, FiClipboard, FiCreditCard, FiDollarSign, FiGrid,
-  FiMaximize, FiPercent, FiSettings, FiShare2, FiStar, FiTag, FiUsers,
+  FiMaximize, FiPercent, FiSend, FiSettings, FiShare2, FiStar, FiTag, FiUsers,
 } from 'react-icons/fi';
 import style from './sidebar.module.css';
 import { hasFeature } from '../../plans';
@@ -22,12 +22,13 @@ const groups = [
       ['Menus', '/Menu', 'menu', FiBookOpen],
       ['Categories', '/Category', 'menu', FiTag],
       ['Items', '/Item', 'menu', FiBox],
-      ['Offers', '/BannerOffer', 'menu', FiPercent],
+      ['Offers', '/BannerOffer', 'discount', FiPercent],
     ]
   },
   {
     label: 'Guests', links: [
       ['Customers', '/CustomerDetail', 'order', FiUsers],
+      ['Bulk Messaging', '/BulkMessaging', 'bulk_messaging', FiSend],
       ['Ratings', '/RatingReview', 'rating', FiStar],
     ]
   },
@@ -36,10 +37,11 @@ const groups = [
       ['Revenue', '/Revenue', 'report', FiDollarSign],
       ['Expenses', '/Expenses', 'expense', FiCreditCard],
       ['Cash Handover', '/CashHandover', 'cash_handover', FiDollarSign],
+      ['Accounts', '/Accounts', 'account', FiBookOpen],
       ['Reports', '/Reports', 'report', FiBarChart2],
     ]
   },
-  { label: 'Staff', links: [['Staff & Payroll', '/Workforce', 'staff', FiUsers], ['Announcements', '/BulkMessaging', 'bulk_messaging', FiBookOpen]] },
+  { label: 'Staff', links: [['Staff & Payroll', '/Workforce', 'staff', FiUsers], ['Announcements', '/Announcements', 'staff', FiBell]] },
   {
     label: 'Restaurant', links: [
       ['Settings', '/SettingForm', 'admin', FiSettings],

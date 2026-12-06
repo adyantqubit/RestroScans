@@ -69,7 +69,7 @@ export function createCartLine(item, quantity, size, price, restaurantName, best
     price: price,
     quantity: quantity,
     serve_size: size,
-    icon: item.icon,
+    icon: item.icon || item.item_image || "",
     discounted_full_price: item.discounted_full_price,
     discounted_half_price: item.discounted_half_price,
     item_type: item.item_type,

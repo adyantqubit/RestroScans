@@ -5,6 +5,7 @@ import { TiTick } from "react-icons/ti";
 import { Popconfirm, Select } from "../../../../ui";
 import { BsPencilSquare } from "react-icons/bs";
 import { capitalizeWords } from "../../services/orderCalculations";
+import { formatInDateTime } from "../../../../utils/indiaDate";
 
 const { Option } = Select;
 
@@ -184,9 +185,7 @@ export default function CustomerDetails({
       <div className={`${style.informationContainer}`}>
         <InfoRow label="Date & Time:">
           <div className={style.data}>
-            {new Date(orderObject.date).toLocaleDateString("en-GB") +
-              " " +
-              new Date(orderObject.date).toTimeString().substring(0, 5)}
+            {formatInDateTime(orderObject.date)}
           </div>
         </InfoRow>
         <InfoRow label="Payment Mode :">

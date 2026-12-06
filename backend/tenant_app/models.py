@@ -150,11 +150,14 @@ class Setting(models.Model):
     amount_for_single_loyality_point = models.IntegerField(default=0, null=True, blank=True, verbose_name='Loyality point calculation amount(Rs.)')
     DISCOUNT_CHOICES = [('Discount in (₹)', 'Discount in (₹)'), ('Discount in (%)', 'Discount in (%)')]
     discount_in = models.CharField(max_length=255, choices=DISCOUNT_CHOICES, default='Discount in (₹)')
+    BILL_PAPER = (('80mm', '80 mm thermal roll'), ('a4', 'Wider page (A4)'))
+    bill_paper = models.CharField(max_length=8, choices=BILL_PAPER, default='80mm', verbose_name='Invoice paper')
 
     class Meta:
         verbose_name_plural = 'f) Setting'
-'\nEnd of code addition\n'
-'\nAdded by - Parineeta Gedam on 06-04-2023\nReason - To store customer detail\n'
+
+# End of code addition
+# Added by - Parineeta Gedam on 06-04-2023 Reason - To store customer detail
 
 class CustomerDetail(models.Model):
     validate_mobile_number = staticmethod(validate_customer_mobile_number)
@@ -232,6 +235,7 @@ class Order(TrackedFieldsMixin, models.Model):
             models.Index(fields=['order_id'], name='order_number_idx'),
             models.Index(fields=['date'], name='order_date_idx'),
             models.Index(fields=['payment_status', 'order_status'], name='order_status_idx'),
+            models.Index(fields=['waiter_contact_number'], name='order_waiter_phone_idx'),
         ]
 
     def __str__(self):
@@ -242,6 +246,22 @@ class Order(TrackedFieldsMixin, models.Model):
 
     def save(self, *args, **kwargs):
         order_rules.before_order_save(self)
+        # A status-only save still runs loyalty and totals. Those results have to be written,
+        # or the next full save settles the same points again.
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            derived = (
+                'discount_reason', 'cancel_reason',
+                'send_notification_on_tableNum_update',
+                'send_notifications_on_order_update',
+                'send_notifications_on_payment_update',
+                'send_notifications_on_amount_update',
+                'payment_confirmation_date_time',
+                'loyality_point_price', 'loyality_point_status', 'loyality_point_calculated',
+                'discount_percentage', 'discount_rupees',
+                'cgst', 'sgst', 'total', 'final_amount',
+            )
+            kwargs['update_fields'] = list(dict.fromkeys([*update_fields, *derived]))
         super().save(*args, **kwargs)
 '\nEnd of added code 06-04-2023\n'
 '\nAdded by - Parineeta Gedam on 06-04-2023\nReason - To store Order Item\n'
@@ -283,6 +303,11 @@ class OrderItem(models.Model):
 
     def save(self, *args, **kwargs):
         order_rules.before_order_item_save(self)
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            kwargs['update_fields'] = list(dict.fromkeys([
+                *update_fields, 'price', 'kot_print_status', 'send_notifications_on_item_update',
+            ]))
         super().save(*args, **kwargs)
 '\nEnd of added code 06-04-2023\n'
 '\nAdded by - Parineeta Gedam on 11-04-2023\nReason - To store scanner\n'
@@ -329,6 +354,10 @@ class Reservation(models.Model):
     time = models.TimeField(auto_now_add=False, blank=True, null=True)
     table_number = models.CharField(max_length=255, null=True, blank=True)
     reservation_status = models.CharField(max_length=100, choices=RESERVATION_STATUS, default='Pending')
+
+    def clean(self):
+        from .services.reservation_rules import enforce_reservation
+        enforce_reservation(self)
 
     class Meta:
         verbose_name = 'Reservation'
@@ -397,6 +426,7 @@ class DiningTable(models.Model):
             ('available', 'Available'),
             ('occupied', 'Occupied'),
             ('unavailable', 'Unavailable'),
+            ('reserved', 'Reserved'),
         ],
         default='available',
     )
@@ -463,6 +493,12 @@ class StaffEmployee(workforce_models.Model):
     gender = workforce_models.CharField(max_length=10, choices=GENDERS, default="Other")
     role = workforce_models.CharField(max_length=100, blank=True)
     can_approve = models.BooleanField(default=False)
+    can_edit_expenses = models.BooleanField(default=False)
+    can_send_announcements = models.BooleanField(default=False)
+    can_verify_payments = models.BooleanField(default=False)
+    can_adjust_complaints = models.BooleanField(default=False)
+    can_issue_cash = models.BooleanField(default=False)
+    can_correct_attendance = models.BooleanField(default=False)
     access_permissions = models.JSONField(default=list, blank=True)
     monthly_salary = workforce_models.DecimalField(
         max_digits=12,
@@ -981,6 +1017,39 @@ class CashExpenseLink(models.Model):
     created_at = models.DateTimeField(
         auto_now_add=True
     )
+
+
+class AccountReceipt(models.Model):
+    """Money received outside an order, entered by the person keeping the books."""
+
+    received_on = models.DateField()
+    source = models.CharField(max_length=80)
+    particular = models.CharField(max_length=180)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    payment_mode = models.CharField(max_length=20, default='Cash')
+    reference = models.CharField(max_length=120, blank=True, default='')
+    remark = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-received_on', '-id']
+        indexes = [
+            models.Index(fields=['received_on'], name='account_receipt_date_idx'),
+        ]
+
+
+class CustomerBroadcast(models.Model):
+    """One WhatsApp send to this restaurant's customer phone numbers."""
+
+    message = models.TextField()
+    channel = models.CharField(max_length=12)
+    recipient_count = models.PositiveIntegerField(default=0)
+    sent_count = models.PositiveIntegerField(default=0)
+    failed_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
 
 
 class StaffAnnouncement(models.Model):

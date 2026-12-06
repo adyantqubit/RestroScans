@@ -27,9 +27,13 @@ function serviceOrigin(value) {
   try {
     const parsed = new URL(origin);
     if (!isLoopbackHost(parsed.hostname)) return origin;
-    const protocol = isBrowser && window.location.protocol === 'https:' ? 'https:' : 'http:';
+    // A baked-in loopback origin is the local dev server. Production keeps the page host
+    // so https://restaurant.example.com does not call :8000 in the browser.
+    if (isBrowser && window.location.protocol === 'https:') return '';
+    const devPanel = isBrowser && (window.location.port === '3000' || window.location.port === '3001');
+    if (!devPanel) return '';
     const port = parsed.port ? `:${parsed.port}` : '';
-    return `${protocol}//${pageHost}${port}`;
+    return `http://${pageHost}${port}`;
   } catch (err) {
     return '';
   }
@@ -40,6 +44,17 @@ const wsOrigin = serviceOrigin(env.REACT_APP_WS_ORIGIN);
 
 export const baseDomain = env.REACT_APP_BASE_DOMAIN || 'restroscans.com';
 export const domainURL = env.REACT_APP_AUTH_PATH || 'restroscans';
+
+export function tenantFromHost(hostname) {
+  const host = String(
+    hostname != null ? hostname : (isBrowser ? window.location.hostname : '')
+  ).split(':')[0].toLowerCase();
+  const suffix = `.${baseDomain}`;
+  if (!host.endsWith(suffix)) return '';
+  const label = host.slice(0, -suffix.length);
+  if (!label || label === 'www' || label.includes('.')) return '';
+  return label;
+}
 
 const pageProtocol = isBrowser && window.location.protocol === 'https:' ? 'https:' : 'http:';
 const siteTemplateFromEnv = String(env.REACT_APP_CUSTOMER_SITE_URL_TEMPLATE || '').trim();

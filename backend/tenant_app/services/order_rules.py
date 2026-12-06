@@ -16,6 +16,32 @@ RUPEES = 'Discount in (₹)'
 PERCENT = 'Discount in (%)'
 LOYALTY_USED = 'is used'
 
+# Steps the floor actually uses. Confirm may go straight to Served (the bulk
+# action does that) or through Cooked. A paid bill is not cancelled here.
+NEXT_ORDER_STATUS = {
+    'Placed': {'Confirm', 'Cancelled'},
+    'Confirm': {'Cooked', 'Served', 'Cancelled'},
+    'Cooked': {'Served', 'Cancelled'},
+    'Served': {'Cancelled'},
+    'Cancelled': set(),
+}
+
+
+def enforce_status_transition(order):
+    """Reject a status the order is not allowed to move to. Same status is fine."""
+    current = order.order_status or 'Placed'
+    if order.pk is None:
+        if current != 'Placed':
+            raise ValidationError({'order_status': 'A new order starts as Placed.'})
+        return
+    if not order.has_changed('order_status'):
+        return
+    previous = order.initial('order_status') or 'Placed'
+    if current not in NEXT_ORDER_STATUS.get(previous, set()):
+        raise ValidationError({'order_status': 'Cannot change this order from %s to %s.' % (previous, current)})
+    if current == 'Cancelled' and order.payment_status in ('Paid', 'Completed'):
+        raise ValidationError({'payment_status': 'A paid order cannot be cancelled here.'})
+
 
 def _model(name):
     return apps.get_model('tenant_app', name)
@@ -28,10 +54,10 @@ def validate_order(order):
         raise ValidationError({'payment_status': 'Order is cancelled'})
     if order.order_status == 'Cancelled' and not order.cancel_reason:
         raise ValidationError({'cancel_reason': 'Please give the cancel reason'})
-    if order.payment_status == 'Paid' and order.discount_rupees and order.discount_rupees > 0:
+    if order.payment_status in ('Paid', 'Completed') and order.discount_rupees and order.discount_rupees > 0:
         raise ValidationError({'discount_rupees': 'Payment is completed you can not add the discount'})
     if order.apply_loyality_point:
-        if order.payment_status == 'Completed':
+        if order.payment_status in ('Paid', 'Completed'):
             raise ValidationError(
                 {'apply_loyality_point': 'Payment status is completed you can not add the loyality point'})
         if order.order_status == 'Cancelled':
@@ -52,6 +78,7 @@ def before_order_save(order):
     """Everything the original Order.save did before writing the row."""
     order.discount_reason = order.discount_reason or ''
     order.cancel_reason = order.cancel_reason or ''
+    enforce_status_transition(order)
 
     order.send_notification_on_tableNum_update = order.has_changed('table_number')
     order.send_notifications_on_order_update = order.has_changed('order_status')

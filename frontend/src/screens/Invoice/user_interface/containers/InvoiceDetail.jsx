@@ -248,7 +248,7 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
                                 (
-                                {(Math.round((orders.cgst / orders.total) * 100).toFixed(
+                                {(((orders.cgst / orders.total) * 100).toFixed(
                                   2
                                 ))}
                                 %) :
@@ -266,7 +266,7 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
                                 (
-                                {(Math.round((orders.sgst / orders.total) * 100).toFixed(
+                                {(((orders.sgst / orders.total) * 100).toFixed(
                                   2
                                 ))}
                                 %) :
@@ -349,7 +349,7 @@ export default function InvoiceDetail() {
                                   <>
                                     (
                                     {(
-                                      Math.round((orders.cgst / orders.total) *
+                                      ((orders.cgst / orders.total) *
                                         100
                                       ).toFixed(2))}
                                     %) :
@@ -357,7 +357,7 @@ export default function InvoiceDetail() {
                                   : <>
                                     (
                                     {(
-                                      Math.round((orders.cgst / orders.sub_total) *
+                                      ((orders.cgst / orders.sub_total) *
                                         100
                                       ).toFixed(2))}
                                     %) :
@@ -379,7 +379,7 @@ export default function InvoiceDetail() {
                                   <>
                                     (
                                     {(
-                                      Math.round((orders.sgst / orders.total) *
+                                      ((orders.sgst / orders.total) *
                                         100
                                       ).toFixed(2))}
                                     %) :
@@ -387,7 +387,7 @@ export default function InvoiceDetail() {
                                   : <>
                                     (
                                     {(
-                                      Math.round((orders.sgst / orders.sub_total) *
+                                      ((orders.sgst / orders.sub_total) *
                                         100
                                       ).toFixed(2))}
                                     %) :

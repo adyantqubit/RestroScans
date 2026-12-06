@@ -3,7 +3,7 @@ import { rememberQrTableFromUrl } from "../../../Customer/services/tableQrServic
 import { useEffect, useRef, useState } from "react";
 import { loadMenuScreen, loadOfferScreen, menusForSelection, uniqueField, offerFullPrice, offerHalfPrice, ratingPayload, postRatingReview } from '../../services/menuService';
 import { loadThemeSetting } from '../../../Theme/services/themeService';
-import siteConfig from "../../../../config/config";
+import { assetUrl, mediaUrl } from "../../../../config/config";
 import '../style/MenuItem.css'
 import Carousel from "react-multi-carousel";
 import "react-multi-carousel/lib/styles.css";
@@ -412,18 +412,41 @@ function MenuItem() {
     if (!isLoader)
       if (menuListVisible) {
         if (interval.current.render) window.clearTimeout(interval.current.render);
-        document.getElementsByClassName("menu_maindiv")[0] && (document.getElementsByClassName("menu_maindiv")[0].style.maxHeight = "73vh")
         if (document.getElementById("category_container")) document.getElementById("category_container").className = "category_container"
         interval.current.render = setTimeout(() => {
           setmenuListVisiblity(false)
         }, 20000)
       }
       else {
-        document.getElementsByClassName("menu_maindiv")[0] && (document.getElementsByClassName("menu_maindiv")[0].style.maxHeight = "88vh")
         if (document.getElementById("category_container")) document.getElementById("category_container").className += " newHieght"
         window.clearTimeout(interval.current.render)
       }
   }, [menuListVisible])
+
+  // Fit the menu scroll area to the actual fixed navigation, not a viewport percentage.
+  useEffect(() => {
+    if (isLoader) return;
+    const menu = document.getElementById('menu_maindiv');
+    const navigation = menu?.querySelector('.main_footer_container');
+    if (!menu || !navigation) return;
+    const fitMenu = () => {
+      if (!menu.getClientRects().length) return;
+      const height = Math.max(0, navigation.getBoundingClientRect().top - menu.getBoundingClientRect().top);
+      menu.style.setProperty('--menu-scroll-height', `${height}px`);
+    };
+    fitMenu();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitMenu) : null;
+    observer?.observe(navigation);
+    const header = menu.previousElementSibling;
+    if (header) observer?.observe(header);
+    window.addEventListener('resize', fitMenu);
+    window.visualViewport?.addEventListener('resize', fitMenu);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', fitMenu);
+      window.visualViewport?.removeEventListener('resize', fitMenu);
+    };
+  }, [isLoader, menuListVisible]);
 
   useEffect(() => {
     WhatsAppDetails();
@@ -540,7 +563,8 @@ function MenuItem() {
                       }
                     >
                       <div className="menu_img_container" >
-                        <img src={siteConfig.siteURL + showMenu.icon}
+                        <img src={mediaUrl(showMenu.icon) || assetUrl(nodataImg)}
+                          alt=""
                           className="drawer_menu_img"
                         />
                       </div>
@@ -620,7 +644,7 @@ function MenuItem() {
                                 !item.show_video_Hide_Image ?
                                   <>
                                     <img
-                                      src={item.offer_image ? siteConfig.siteURL + item.offer_image : (welcome_banner2.src || welcome_banner2)}
+                                      src={mediaUrl(item.offer_image) || assetUrl(welcome_banner2)}
 
                                       className='offer_banner'
                                     />
@@ -647,7 +671,7 @@ function MenuItem() {
                       <div className="welcome_banner_wrap">
                         <img
                           className="welcome_banner_img"
-                          src={welcome_banner.src || welcome_banner}
+                          src={assetUrl(welcome_banner)}
                           alt="Welcome"
                         />
                       </div>
@@ -659,7 +683,7 @@ function MenuItem() {
               <div className="welcome_banner_wrap">
                 <img
                   className="welcome_banner_img"
-                  src={welcome_banner.src || welcome_banner}
+                  src={assetUrl(welcome_banner)}
                   alt="Welcome"
                 />
               </div>
@@ -711,7 +735,7 @@ function MenuItem() {
                     buttonStyle={{ width: 25, height: 25, position: "initial" }}
                     phoneNumber={whatsApp.whatsapp_number}
                     accountName={restaurant_name.toUpperCase()}
-                    avatar={tenantDetails.restaurant_logo && siteConfig.siteURL + tenantDetails.restaurant_logo}
+                    avatar={mediaUrl(tenantDetails.restaurant_logo) || undefined}
                   />
                 </div>
                 : null}
@@ -722,7 +746,7 @@ function MenuItem() {
               <div >
                 <div id="search_divv" className="nosearchData_div">
                   <img
-                    src={nodataImg}
+                    src={assetUrl(nodataImg)}
                     className='nodata_image' />
                 </div>
                 <h5 className="nosearch_content" style={{ color: colors.subHeadingColor, }}>
@@ -734,12 +758,12 @@ function MenuItem() {
               <span style={{ display: 'flex', padding: '1%', fontSize: '16px' }}>
                 <span style={{ color: '#ffff9f', padding: '0', width: '89%', fontSize: '15px' }}>
                 </span>
-                <img onClick={removeOffersectionDiv} src={crossKnifeImg} style={{ height: '3.5vh', borderRadius: '100%' }} alt="jhk" />
+                <img onClick={removeOffersectionDiv} src={assetUrl(crossKnifeImg)} style={{ height: '3.5vh', borderRadius: '100%' }} alt="jhk" />
               </span>
 
               <div style={{ display: 'flex', justifyContent: 'center' }}>
                 <img
-                  src={nodataOffer}
+                  src={assetUrl(nodataOffer)}
                   className='nodata_image' />
 
               </div>
@@ -761,7 +785,7 @@ function MenuItem() {
                     :
                     <span style={{ display: 'flex', padding: '2%', fontSize: '16px' }}>
                       <span style={{ color: '#ffff9f', padding: '0', width: '90%' }}>Result not found</span>
-                      <img onClick={removeSerchResult} src={crossKnifeImg} style={{ height: '3.5vh', borderRadius: '100%' }} alt="jhk" />
+                      <img onClick={removeSerchResult} src={assetUrl(crossKnifeImg)} style={{ height: '3.5vh', borderRadius: '100%' }} alt="jhk" />
 
                     </span>
                   }
@@ -825,7 +849,8 @@ function MenuItem() {
                               return <div className="cardItem" style={{ background: colors.card_color, padding: "6px 0" }}>
                                 <div className="showimg_div" >
                                   {bestProducts?.filter(b => b.item == person.id).length > 0 ? <div className="ribbon">Best Seller</div> : <div className="null_ribbon"></div>}
-                                  <img src={siteConfig.siteURL + person.icon}
+                                  <img src={mediaUrl(person.icon) || assetUrl(nodataImg)}
+                                    alt=""
                                     className="menu_img"
                                   />
 
@@ -1012,7 +1037,7 @@ function MenuItem() {
                   borderRadius: '6px',
                   padding: '1px 8px',
                 }} className="category_name"> {offer_name} {offer_discount}%</span>
-                <img onClick={divOfferRemove} src={crossKnifeImg} style={{ height: '3.5vh', borderRadius: '100%', marginRight: "2%" }} alt="jhk" />
+                <img onClick={divOfferRemove} src={assetUrl(crossKnifeImg)} style={{ height: '3.5vh', borderRadius: '100%', marginRight: "2%" }} alt="jhk" />
 
               </span>
               <div style={{
@@ -1035,7 +1060,8 @@ function MenuItem() {
                     <div className="cardItem" style={{ background: colors.card_color, padding: "6px 0" }} >
                       <div className="showimg_div" >
                         {bestProducts?.filter(b => b.item == showdata.item_id).length > 0 ? <div className="ribbon">Best Seller</div> : <div className="null_ribbon"></div>}
-                        <img src={siteConfig.siteURL + showdata.item_image}
+                        <img src={mediaUrl(showdata.item_image) || assetUrl(nodataImg)}
+                          alt=""
                           className="menu_img"
                         />
                       </div>
@@ -1193,7 +1219,8 @@ function MenuItem() {
                               return <div className="cardItem" style={{ background: colors.card_color, padding: "6px 0" }}>
                                 <div className="showimg_div" >
                                   {bestProducts?.filter(b => b.item == m.id).length > 0 ? <div className="ribbon">Best Seller</div> : <div className="null_ribbon"></div>}
-                                  <img src={siteConfig.siteURL + m.icon}
+                                  <img src={mediaUrl(m.icon) || assetUrl(nodataImg)}
+                                    alt=""
                                     className="menu_img"
                                   />
 
@@ -1388,7 +1415,7 @@ function MenuItem() {
                     <img className="category_img"
                       style={{
                       }}
-                      src={siteConfig.siteURL + data.icon}
+                      src={mediaUrl(data.icon) || assetUrl(nodataImg)}
                     />
                     <div className="footer_category_name" style={{ color: colors.headingColor }}>{data.name}</div>
                   </div>
@@ -1404,7 +1431,7 @@ function MenuItem() {
               >
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
                   <img
-                    src={noOfferImg}
+                    src={assetUrl(noOfferImg)}
                     style={{ height: "30vh", width: '85vw' }}
                   />
 
@@ -1416,7 +1443,7 @@ function MenuItem() {
           </>
 
           <div className="inlandscapemode" id="landscape" style={{ color: colors.subHeadingColor }}>
-            <img src={landscapeMode} style={{ height: '80vh' }} alt="" className="landscapimg" />
+            <img src={assetUrl(landscapeMode)} style={{ height: '80vh' }} alt="" className="landscapimg" />
           </div>
 
           <>

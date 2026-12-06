@@ -183,7 +183,10 @@ class Tenant(TenantMixin):
     # Added by rohankansari - 17/4/23
     # Reason - to Add function of Subscription
     # A plan name from the catalog. Blank means the Starter feature set.
-    Subscribe_plan=models.CharField(max_length=50, choices=PLAN_CHOICES, blank=True, default="", help_text="This restaurant only. Saving a plan here does not change any other restaurant.")
+    Subscribe_plan=models.CharField(max_length=50, choices=PLAN_CHOICES, blank=True, default="", help_text="This restaurant only. Change this to upgrade or downgrade. Saving a plan here does not change any other restaurant.")
+    SUBSCRIPTION_STATUS = (('trial', 'Trial'), ('active', 'Active'), ('expired', 'Expired'))
+    subscription_status = models.CharField(max_length=20, choices=SUBSCRIPTION_STATUS, default='active', help_text="Trial and Active work until the end date. Expired, or a past end date, blocks this restaurant only.")
+    subscription_ends_on = models.DateField(null=True, blank=True, help_text="Blank means this restaurant does not expire. A past date blocks login and the APIs.")
     def __str__(self):
             return self.tenant_name
     # Added by Yuvraj Sahu on 28-3-2023

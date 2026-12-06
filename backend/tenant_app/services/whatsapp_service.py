@@ -73,6 +73,69 @@ def send_reservation_confirmation(*, phone, customer_name, restaurant_name, date
         return False
 
 
+def broadcast_ready():
+    """True when the general update template can carry a restaurant note."""
+    from tenant_app.services.whatsapp_templates import account_ready, kind_by_id, template_name
+    kind = kind_by_id('update')
+    return bool(account_ready() and kind and template_name(kind))
+
+
+def send_template(*, phone, template_name, language, values):
+    """Send one approved platform template. values are BODY text variables, in order."""
+    from tenant_app.services.whatsapp_templates import account_ready
+    if not account_ready() or not str(template_name or '').strip():
+        return False
+    recipient = _recipient(phone)
+    token = str(getattr(settings, 'WHATSAPP_ACCESS_TOKEN', '') or '').strip()
+    phone_id = str(getattr(settings, 'WHATSAPP_PHONE_NUMBER_ID', '') or '').strip()
+    version = str(getattr(settings, 'WHATSAPP_API_VERSION', 'v22.0')).strip()
+    if not recipient or not re.fullmatch(r'v\d+\.\d+', version):
+        return False
+    payload = {
+        'messaging_product': 'whatsapp',
+        'to': recipient,
+        'type': 'template',
+        'template': {
+            'name': str(template_name).strip(),
+            'language': {'code': str(language or 'en').strip() or 'en'},
+            'components': [{
+                'type': 'body',
+                'parameters': [{'type': 'text', 'text': str(value or '-')} for value in values],
+            }],
+        },
+    }
+    try:
+        response = requests.post(
+            f'https://graph.facebook.com/{version}/{phone_id}/messages',
+            headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+            json=payload,
+            timeout=getattr(settings, 'WHATSAPP_TIMEOUT', 10),
+        )
+        response.raise_for_status()
+        return True
+    except requests.RequestException as exc:
+        logger.warning('WhatsApp template request failed (%s)', type(exc).__name__)
+        return False
+
+
+def send_broadcast(*, phone, message):
+    """Send the restaurant's text through the approved update template.
+
+    The template must have one BODY text variable: the message.
+    """
+    from tenant_app.services.whatsapp_templates import kind_by_id, template_language, template_name
+    kind = kind_by_id('update')
+    if kind is None or not broadcast_ready():
+        return False
+    text = ' '.join(str(message or '').split())[:480] or '-'
+    return send_template(
+        phone=phone,
+        template_name=template_name(kind),
+        language=template_language(kind),
+        values=[text],
+    )
+
+
 def send_invoice_ready(*, phone, customer_name, restaurant_name, invoice_url, order_number):
     """Send invoice template. Expected: 3 body variables + dynamic URL button.
 

@@ -50,31 +50,40 @@ def basic_board():
     return {
         'todays_newly_placed_orders': _column(pairs, lambda o: o.order_status == 'Placed'),
         'todays_pending_orders': _column(
-            pairs, lambda o: o.order_status != 'Placed' and o.payment_status in ('Pending', 'Paid')),
-        'todays_completed_orders': _column(pairs, lambda o: o.payment_status == 'Completed'),
+            pairs, lambda o: o.order_status != 'Placed' and o.payment_status == 'Pending'),
+        'todays_completed_orders': _column(pairs, lambda o: o.payment_status in ('Paid', 'Completed')),
+    }
+
+
+def service_columns(pairs):
+    """Floor columns. A cooked order stays here until staff mark it served."""
+    def rows(pred):
+        return [data for order, data in pairs if pred(order)]
+
+    def open_status(status):
+        return lambda order: order.order_status == status and order.payment_status == 'Pending'
+
+    return {
+        'todays_newly_placed_orders': rows(lambda o: o.order_status == 'Placed'),
+        'todays_pending_orders': rows(open_status('Confirm')),
+        'todays_cooked_orders': rows(open_status('Cooked')),
+        'todays_served_orders': rows(open_status('Served')),
+        'todays_cancelled_orders': rows(
+            lambda o: o.order_status == 'Cancelled' and o.payment_status not in ('Paid', 'Completed')),
+        'todays_paid_orders': rows(
+            lambda o: o.payment_status in ('Paid', 'Completed') and o.order_status != 'Cancelled'),
+        'todays_completed_orders': [],
     }
 
 
 def full_board():
-    """The dashboard columns: placed, confirmed, served, paid, cancelled, completed."""
-    pairs = _serialized_today()
-    return {
-        'todays_newly_placed_orders': _column(pairs, lambda o: o.order_status == 'Placed'),
-        'todays_pending_orders': _column(
-            pairs, lambda o: o.order_status == 'Confirm' and o.payment_status == 'Pending'),
-        'todays_served_orders': _column(
-            pairs, lambda o: o.order_status == 'Served' and o.payment_status == 'Pending'),
-        'todays_cancelled_orders': _column(
-            pairs, lambda o: o.order_status == 'Cancelled' and o.payment_status != 'Completed'),
-        'todays_paid_orders': _column(
-            pairs, lambda o: o.payment_status == 'Paid' and o.order_status != 'Cancelled'),
-        'todays_completed_orders': _column(pairs, lambda o: o.payment_status == 'Completed'),
-    }
+    """The dashboard columns: placed, confirmed, cooked, served, paid, cancelled."""
+    return service_columns(_serialized_today())
 
 def revenue_summary(count_completed_only=False):
     """Order count and completed revenue for today / this week / this month / this year, in one query."""
     starts = period_starts()
-    completed = Q(payment_status='Completed')
+    completed = Q(payment_status__in=('Completed', 'Paid'))
     aggregates = {}
     for name, start in starts.items():
         in_period = Q(date__gte=start)

@@ -87,7 +87,7 @@ class OfferItemsSerializer(serializers.ModelSerializer):
     item_name = serializers.CharField(source="item_name.name", allow_null=True, required=False)
     offer_name = serializers.CharField(source="offer_name.offer_name", allow_null=True, required=False)
     offer_id = serializers.CharField(source="offer_name.id", allow_null=True, required=False)
-    item_discount = serializers.IntegerField(source="offer_name.discount", allow_null=True, required=False)
+    item_discount = serializers.SerializerMethodField()
     item_fullprice = serializers.CharField(source="item_name.price_full", allow_null=True, required=False)
     item_halfprice = serializers.CharField(source="item_name.price_half", allow_null=True, required=False)
     item_image = serializers.ImageField(source="item_name.icon", allow_null=True, required=False)
@@ -98,6 +98,11 @@ class OfferItemsSerializer(serializers.ModelSerializer):
     class Meta:
         model = OfferItem
         fields = "__all__"
+
+    def get_item_discount(self, obj):
+        from .services.pricing import parse_discount
+        offer = getattr(obj, 'offer_name', None)
+        return parse_discount(getattr(offer, 'discount', None))
 
 
 class DescriptionSerializer(serializers.ModelSerializer):
@@ -239,6 +244,25 @@ class ReservationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reservation
         fields = "__all__"
+
+    def validate(self, attrs):
+        from .services.reservation_rules import enforce_reservation
+        current = self.instance
+        merged = {
+            'number_of_person': getattr(current, 'number_of_person', None) if current else None,
+            'table_number': getattr(current, 'table_number', '') if current else '',
+            'date': getattr(current, 'date', None) if current else None,
+            'time': getattr(current, 'time', None) if current else None,
+        }
+        merged.update(attrs)
+        enforce_reservation(Reservation(
+            pk=current.pk if current else None,
+            number_of_person=merged.get('number_of_person'),
+            table_number=merged.get('table_number') or '',
+            date=merged.get('date'),
+            time=merged.get('time'),
+        ))
+        return attrs
 
 
 class RatingReviewSerializer(serializers.ModelSerializer):

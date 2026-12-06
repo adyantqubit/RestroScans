@@ -461,6 +461,17 @@ Reason : Set the width and height for the order list */
 
 }
 
+.billDiscountColumn {
+  min-width: 70px;
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  font-size: var(--font-size-sm);
+  padding: 4px 0;
+  font-weight: var(--font-weight-regular);
+
+}
+
 .discountColumn {
   min-width: 70px;
   text-align: center;

@@ -10,6 +10,25 @@ const today = new Date().toISOString().slice(0, 10);
 const currentMonth = today.slice(0, 7);
 const PAGE_SIZE = 5;
 
+const STAFF_ROLES = ['Waiter', 'Chef', 'Manager', 'Cashier'];
+const ROLE_ALIASES = {
+    Server: 'Waiter',
+    Cook: 'Chef',
+    Kitchen: 'Chef',
+    'Assistant Manager': 'Manager',
+    Supervisor: 'Manager',
+};
+
+const FLOOR_ACCESS = ['orders', 'order_history', 'tables', 'billing', 'customers'];
+const KITCHEN_ACCESS = ['kitchen', 'orders', 'items'];
+const LEAD_ACCESS = ['orders', 'order_history', 'tables', 'kitchen', 'items', 'billing', 'reservations', 'customers', 'reports', 'waiter_tracking'];
+const ROLE_PERMISSIONS = {
+    Waiter: FLOOR_ACCESS,
+    Chef: KITCHEN_ACCESS,
+    Manager: LEAD_ACCESS,
+    Cashier: ['orders', 'order_history', 'billing', 'payments', 'customers'],
+};
+
 const STAFF_PERMISSIONS = [
     ['dashboard_revenue', 'Dashboard — Revenue & Business Overview'],
     ['waiter_tracking', 'Dashboard — Waiter Tracking'],
@@ -37,6 +56,12 @@ const blankEmployee = {
     joining_date: today,
     is_active: true,
     can_approve: false,
+    can_edit_expenses: false,
+    can_send_announcements: false,
+    can_verify_payments: false,
+    can_adjust_complaints: false,
+    can_issue_cash: false,
+    can_correct_attendance: false,
     access_permissions: [],
     enable_staff_login: false,
     login_password: '',
@@ -143,6 +168,23 @@ export default function Workforce() {
     const [canApprove, setCanApprove] = useState(false);
     const [employees, setEmployees] = useState([]);
     const [viewIdentity, setViewIdentity] = useState(null);
+    useEffect(() => {
+        if (!viewIdentity) return;
+        const previous = document.activeElement;
+        const close = document.getElementById('workforceIdentityClose');
+        close?.focus();
+        const handleKey = event => {
+            if (event.key === 'Escape') setViewIdentity(null);
+            if (event.key === 'Tab') {
+                const buttons = Array.from(document.querySelectorAll('#workforceIdentityDialog button:not(:disabled)'));
+                const first = buttons[0], last = buttons[buttons.length - 1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+            }
+        };
+        document.addEventListener('keydown', handleKey);
+        return () => { document.removeEventListener('keydown', handleKey); previous?.focus(); };
+    }, [viewIdentity]);
     const [attendance, setAttendance] = useState([]);
     const [offBalances, setOffBalances] = useState({});
     const [attendanceMonth, setAttendanceMonth] = useState(currentMonth);
@@ -295,6 +337,7 @@ export default function Workforce() {
     }, [load]);
 
     const run = async (task, successMessage, onSuccess) => {
+        setMarkAttendanceState(null);
         setBusy(true);
         setError('');
         setSuccess('');
@@ -320,6 +363,31 @@ export default function Workforce() {
             ? String(employees.find(e => e.is_active).id)
             : '');
 
+    const [markAttendanceState, setMarkAttendanceState] = useState(null);
+    const markAttendanceKey = `${selectedEmployee}:${day}`;
+    useEffect(() => {
+        let active = true;
+        setMarkAttendanceState(null);
+        if (!isOwner || tab !== 'Attendance' || !selectedEmployee || !day || busy) return;
+        httpClient.get(api + 'attendance/', {
+            params: { employee_id: selectedEmployee, month: day.slice(0, 7) }
+        }).then(response => {
+            if (!active) return;
+            const rows = (response.data.results || []).filter(row =>
+                String(row.employee_id) === String(selectedEmployee) && row.date === day);
+            setMarkAttendanceState({
+                key: markAttendanceKey,
+                checkIn: rows.some(row => Boolean(row.check_in)),
+                checkOut: rows.some(row => Boolean(row.check_out)),
+                off: rows.some(row => Boolean(row.off_id))
+            });
+        }).catch(err => {
+            if (active) setError(message(err));
+        });
+        return () => { active = false; };
+    }, [isOwner, tab, selectedEmployee, day, busy, markAttendanceKey]);
+    const markAttendanceReady = !busy && markAttendanceState?.key === markAttendanceKey;
+
     const resetEmployee = () => {
         setEditingId(null);
         setEmployee({ ...blankEmployee });
@@ -330,13 +398,19 @@ export default function Workforce() {
         setEmployee({
             name: record.name,
             phone: record.phone || '',
-            role: record.role || '',
+            role: ROLE_ALIASES[record.role] || record.role || '',
             gender: record.gender,
             monthly_salary: record.monthly_salary,
             employment_type: record.employment_type || 'Permanent',
             joining_date: record.joining_date,
             is_active: Boolean(record.is_active),
             can_approve: Boolean(record.can_approve),
+            can_edit_expenses: Boolean(record.can_edit_expenses),
+            can_send_announcements: Boolean(record.can_send_announcements),
+            can_verify_payments: Boolean(record.can_verify_payments),
+            can_adjust_complaints: Boolean(record.can_adjust_complaints),
+            can_issue_cash: Boolean(record.can_issue_cash),
+            can_correct_attendance: Boolean(record.can_correct_attendance),
             access_permissions: record.access_permissions || [],
             enable_staff_login: Boolean(record.staff_login_enabled),
             login_password: '',
@@ -362,6 +436,12 @@ export default function Workforce() {
             employment_type: employee.employment_type,
             is_active: employee.is_active,
             can_approve: employee.can_approve,
+            can_edit_expenses: employee.can_edit_expenses,
+            can_send_announcements: employee.can_send_announcements,
+            can_verify_payments: employee.can_verify_payments,
+            can_adjust_complaints: employee.can_adjust_complaints,
+            can_issue_cash: employee.can_issue_cash,
+            can_correct_attendance: employee.can_correct_attendance,
             access_permissions: employee.access_permissions || [],
             enable_staff_login: employee.enable_staff_login,
             login_password: employee.login_password,
@@ -487,11 +567,28 @@ export default function Workforce() {
                             </label>
 
                             <label>
-                                Role
-                                <input
+                                <span className="workforceLabelText">Role <span className="workforceRequired" aria-hidden="true">*</span></span>
+                                <select
+                                    required
                                     value={employee.role}
-                                    onChange={e => pick('role', e.target.value)}
-                                />
+                                    onChange={e => {
+                                        const role = e.target.value;
+                                        setEmployee(prev => ({
+                                            ...prev,
+                                            role,
+                                            can_send_announcements: role === 'Manager',
+                                            access_permissions: ROLE_PERMISSIONS[role] ? [...ROLE_PERMISSIONS[role]] : [],
+                                        }));
+                                    }}
+                                >
+                                    <option value="">Select role</option>
+                                    {employee.role && !STAFF_ROLES.includes(employee.role) && (
+                                        <option value={employee.role} disabled>{employee.role} — choose a valid role</option>
+                                    )}
+                                    {STAFF_ROLES.map(role => (
+                                        <option key={role} value={role}>{role}</option>
+                                    ))}
+                                </select>
                             </label>
 
                             <label>
@@ -593,7 +690,31 @@ export default function Workforce() {
                                         checked={Boolean(employee.can_approve)}
                                         onChange={e => pick('can_approve', e.target.checked)}
                                     />
-                                    Can Approve Attendance & Leave
+                                    Can approve leave
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_correct_attendance)} onChange={e => pick('can_correct_attendance', e.target.checked)} />
+                                    Can correct team attendance
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_edit_expenses)} onChange={e => pick('can_edit_expenses', e.target.checked)} />
+                                    Can edit and delete expenses
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_send_announcements)} onChange={e => pick('can_send_announcements', e.target.checked)} />
+                                    Can send announcements
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_verify_payments)} onChange={e => pick('can_verify_payments', e.target.checked)} />
+                                    Can verify a guest payment
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_adjust_complaints)} onChange={e => pick('can_adjust_complaints', e.target.checked)} />
+                                    Can adjust a complaint on a bill
+                                </label>
+                                <label>
+                                    <input type="checkbox" checked={Boolean(employee.can_issue_cash)} onChange={e => pick('can_issue_cash', e.target.checked)} />
+                                    Can issue opening cash
                                 </label>
 
                                 <label>
@@ -632,8 +753,8 @@ export default function Workforce() {
                         <div className="rsPermissionBox">
                             <h3>Staff Access & Permissions</h3>
                             <p>
-                                Employee sees only allowed features included in the restaurant plan.
-                                Attendance and My Leaves are always available.
+                                Choosing a role ticks the work that role does. Manager also starts with announcement sending. You can change every box before saving.
+                                The restaurant plan still has to include each feature. Personal attendance and My Leaves are always available.
                             </p>
 
                             <div className="rsPermissionGrid">
@@ -754,8 +875,8 @@ export default function Workforce() {
                                                 >
                                                     Edit
                                                 </button>
-                                                {(e.has_id_document || e.has_photo) && <button type="button" onClick={() => setViewIdentity(viewIdentity?.id === e.id ? null : e)}>View ID</button>}
-                                                {viewIdentity?.id === e.id && <div><strong>Employee Identity</strong><div>{e.has_photo && <button type="button" onClick={() => openEmployeeDocument(e.id, 'photo')}>View Photo</button>}{e.has_id_document && <button type="button" onClick={() => openEmployeeDocument(e.id, 'id_document')}>View ID Proof</button>}<button type="button" onClick={() => setViewIdentity(null)}>Close</button></div></div>}
+                                                {(e.has_id_document || e.has_photo) && <button type="button" onClick={() => setViewIdentity(e)}>View ID</button>}
+
                                             </div>
                                         </td>
                                     </tr>
@@ -813,7 +934,7 @@ export default function Workforce() {
                     </fieldset>
                     <div className="workforceActions">
                         <button
-                            disabled={busy || !selectedEmployee}
+                            disabled={!markAttendanceReady || markAttendanceState?.checkIn || markAttendanceState?.checkOut || markAttendanceState?.off}
                             onClick={() => run(
                                 async () => httpClient.post(api + 'attendance/', {
                                     employee_id: selectedEmployee,
@@ -830,7 +951,7 @@ export default function Workforce() {
                         </button>
 
                         <button
-                            disabled={busy || !selectedEmployee}
+                            disabled={!markAttendanceReady || !markAttendanceState?.checkIn || markAttendanceState?.checkOut || markAttendanceState?.off}
                             onClick={() => run(
                                 async () => httpClient.post(api + 'attendance/', {
                                     employee_id: selectedEmployee,
@@ -1266,6 +1387,18 @@ export default function Workforce() {
                     })()}
                 </section>
             )}
+            {isOwner && tab === 'Employees' && viewIdentity && <div className="workforceSalaryOverlay" onClick={() => setViewIdentity(null)}>
+                <div className="workforceSalaryForm workforceIdentityDialog" id="workforceIdentityDialog" role="dialog" aria-modal="true" aria-labelledby="workforceIdentityTitle" onClick={event => event.stopPropagation()}>
+                    <div className="workforceIdentityHeader">
+                        <h2 id="workforceIdentityTitle">Employee Identity</h2>
+                        <button type="button" id="workforceIdentityClose" className="workforceSalarySecondary" aria-label="Close employee identity" onClick={() => setViewIdentity(null)}>×</button>
+                    </div>
+                    <div className="workforceIdentityPerson"><strong>{viewIdentity.name}</strong><small>{viewIdentity.role}</small></div>
+                    {viewIdentity.has_photo && <div className="workforceIdentityDocument"><strong>Employee Photo</strong><button type="button" onClick={() => openEmployeeDocument(viewIdentity.id, 'photo')}>View Photo</button></div>}
+                    {viewIdentity.has_id_document && <div className="workforceIdentityDocument"><strong>Identity Proof</strong><button type="button" onClick={() => openEmployeeDocument(viewIdentity.id, 'id_document')}>View ID Proof</button></div>}
+                    <div className="workforceIdentityFooter"><button type="button" className="workforceSalarySecondary" onClick={() => setViewIdentity(null)}>Close</button></div>
+                </div>
+            </div>}
         </main>
     );
 }

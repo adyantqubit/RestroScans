@@ -62,7 +62,9 @@ KNOWN_CODES = {code for code, _label in FEATURES}
 # First URL segment under /api/v1/ and the feature it needs.
 # Menu, theme, settings and footer stay open on every plan.
 PATH_FEATURE = {
-    'staff-announcements': 'bulk_messaging',
+    'staff-announcements': 'staff',
+    'customer-broadcast': 'bulk_messaging',
+    'accounts': 'account',
     'cash-handover': 'cash_handover',
     'workforce': 'staff',
     'waiter-tracking': 'order',
@@ -119,6 +121,22 @@ PATH_FEATURE = {
     'update-payment-mode': 'payment',
     'get-payment-mode': 'payment',
     'social-links': 'social',
+}
+
+# Offer banners are the discount feature. Reads stay available so the menu and
+# order desk still load; they come back empty when the plan has no discount.
+OFFER_SEGMENTS = {
+    'offer-details',
+    'offer-items-details',
+    'offer-banner-count',
+    'offer-banner-list',
+    'offer-item-count',
+    'offer-item-list',
+    'offer-item-details',
+    'offer-item-save',
+    'offer-banner-details',
+    'offer-banner-save',
+    'menu-category-item-offer',
 }
 
 DISCOUNT_FIELDS = ('discount_rupees', 'discount_percentage', 'discount_reason')
@@ -289,7 +307,13 @@ def codes_for_request(request):
     return codes_for_tenant(tenant)
 
 
-def required_feature(path):
+def _segment(path):
+    if not path or not path.startswith('/api/v1/'):
+        return ''
+    return path[len('/api/v1/'):].split('/', 1)[0]
+
+
+def required_feature(path, method='GET'):
     if not path or not path.startswith('/api/v1/'):
         return ''
     if path == '/api/v1/order-events/stream/':
@@ -298,13 +322,62 @@ def required_feature(path):
         return 'order'
     if path.startswith('/api/v1/manual-payment/upi-settings/'):
         return 'payment'
-    segment = path[len('/api/v1/'):].split('/', 1)[0]
+    segment = _segment(path)
+    if segment in OFFER_SEGMENTS:
+        if method in ('GET', 'HEAD', 'OPTIONS'):
+            return ''
+        return 'discount'
     return PATH_FEATURE.get(segment, '')
 
 
+def _empty_offers():
+    from django.http import JsonResponse
+    return JsonResponse(
+        {
+            'success': True,
+            'msg': 'success',
+            'offerBanner': [],
+            'offerItemList': [],
+            'offerItemCount': 0,
+            'allOfferItemBanner': [],
+            'data': [],
+            'count': 0,
+        },
+        status=200,
+    )
+
+
+def subscription_ended(tenant):
+    """A past end date or an Expired status blocks this restaurant. Blank end date stays open."""
+    if tenant is None or getattr(tenant, 'schema_name', '') in ('', 'public'):
+        return False
+    from django.utils import timezone
+    status_name = (getattr(tenant, 'subscription_status', '') or 'active').strip().lower()
+    ends = getattr(tenant, 'subscription_ends_on', None)
+    if ends is not None and ends < timezone.localdate():
+        return True
+    return status_name == 'expired'
+
+
 def plan_denied(request):
-    """403 response when this restaurant's plan does not include the API, else None."""
-    needed = required_feature(getattr(request, 'path_info', '') or '')
+    """403 response when this restaurant's plan does not include the API, else None.
+
+    Offer reads return an empty payload instead of 403 so the menu and order desk
+    keep loading on plans that do not include discount.
+    """
+    path = getattr(request, 'path_info', '') or ''
+    method = getattr(request, 'method', 'GET') or 'GET'
+    if subscription_ended(getattr(request, 'tenant', None)):
+        from django.http import JsonResponse
+        return JsonResponse(
+            {'success': False, 'message': 'This restaurant subscription has ended. Renew it to continue.', 'data': {}},
+            status=403,
+        )
+    if method in ('GET', 'HEAD') and _segment(path) in OFFER_SEGMENTS:
+        codes = codes_for_request(request)
+        if codes is not None and 'discount' not in codes:
+            return _empty_offers()
+    needed = required_feature(path, method)
     if not needed:
         return None
     codes = codes_for_request(request)

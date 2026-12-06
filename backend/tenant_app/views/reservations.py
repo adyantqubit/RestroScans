@@ -9,6 +9,7 @@ from ..order_access import ensure_order_access
 from ..serializers import OrderItemSerializer, OrderSerializer, ReservationSerializer, SettingSaveSerializer
 from ..services.reservation_service import notify_if_confirmed
 from ..services.sse_bus import publish_tenant_event
+from .workforce import require_staff_permission
 import logging
 
 logger = logging.getLogger(__name__)
@@ -47,10 +48,16 @@ class GetReservationsAPIView(APIView):
     """Admin panel reservation list."""
 
     def get(self, request, tenant):
+        denied = require_staff_permission(request, 'reservations')
+        if denied is not None:
+            return denied
         reservations = Reservation.objects.all().order_by('-id')
         return Response({'msg': 'success', 'reservationList': ReservationSerializer(reservations, many=True).data})
 
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'reservations')
+        if denied is not None:
+            return denied
         payload = request.data.copy()
         when = payload.pop('when', None)
         today = timezone.localdate()
@@ -97,11 +104,20 @@ class GetBillingDataAPIView(APIView):
 
 class UpdateReservationAPI(APIView):
     def post(self, request, tenant):
+        denied = require_staff_permission(request, 'reservations')
+        if denied is not None:
+            return denied
         reservation = Reservation.objects.filter(id=request.data.get('id')).first() if request.data.get('id') else None
         previous_status = reservation.reservation_status if reservation else None
-        serializer = ReservationSerializer(reservation, data=request.data) if reservation else ReservationSerializer(data=request.data)
+        if reservation:
+            serializer = ReservationSerializer(reservation, data=request.data, partial=True)
+        else:
+            serializer = ReservationSerializer(data=request.data)
         if not serializer.is_valid():
-            return Response({'msg': 'Not Saved', 'error': serializer.errors}, status=status.HTTP_200_OK)
+            return Response(
+                {'msg': 'Not Saved', 'message': 'Could not save this reservation.', 'error': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         saved = serializer.save()
         notify_if_confirmed(saved, previous_status)
         try:

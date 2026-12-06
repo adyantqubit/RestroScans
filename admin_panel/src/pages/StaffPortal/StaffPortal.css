@@ -70,7 +70,7 @@
 }
 
 .spTabs button.selected {
-    background: #075b79;
+    background: var(--button-primary);
     color: #fff
 }
 
@@ -78,7 +78,7 @@
     border: 0;
     border-radius: 9px;
     padding: 12px 18px;
-    background: #07868e;
+    background: var(--button-primary);
     color: #fff;
     font-weight: 700;
     cursor: pointer
@@ -208,6 +208,13 @@
     display: flex;
     justify-content: center;
     align-items: center
+}
+
+@media (min-width: 980px) {
+    .spLogin {
+        justify-content: flex-end;
+        padding-right: 8vw
+    }
 }
 
 .spLoginCard {
@@ -728,7 +735,7 @@ body:has(.staff-portal) table thead svg {
 }
 
 .spKitchenAlert button {
-    background: #9a3412;
+    background: var(--button-primary);
     color: white;
     border: 0;
     border-radius: 8px;
@@ -938,4 +945,42 @@ body:has(.staff-portal) table thead svg {
     .spRoot .spDashboardSections .od-dashboard-accordion .od-dashboard-accordion-label>strong {
         font-size: 17px;
     }
+}
+
+@media screen and (max-width: 600px) {
+
+    .spRoot,
+    .spContainer,
+    .spPanel,
+    .spScroll {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .spHeader,
+    .spActions {
+        flex-wrap: wrap;
+    }
+
+    .spGrid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    }
+
+    .spScroll {
+        overflow-x: auto;
+    }
+}
+
+/* Staff login only: match Admin Login, including global button overrides. */
+.spRoot.spLogin form.spLoginCard>button {
+    --button-primary: #078c96;
+    background: #078c96 !important;
+    border-color: #078c96 !important;
+}
+
+.spRoot.spLogin form.spLoginCard>button:hover:not(:disabled) {
+    --button-primary: #067680;
+    background: #067680 !important;
+    border-color: #067680 !important;
 }

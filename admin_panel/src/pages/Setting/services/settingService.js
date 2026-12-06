@@ -26,6 +26,7 @@ const SETTING_FIELDS = [
   'per_loyality_point_value',
   'amount_for_single_loyality_point',
   'discount_in',
+  'bill_paper',
 ];
 
 function numberOr(value, fallback) {

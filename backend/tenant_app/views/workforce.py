@@ -642,7 +642,7 @@
 #         qs = Order.objects.order_by('-date', '-id')
 #         # Keep served orders in the staff list just as in the original admin list.
 #         if section == 'kitchen':
-#             qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered'])
+#             qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered']).order_by('date', 'id')
 #         selected = list(qs[:1000])
 #         ids = [o.id for o in selected]
 #         items = list(OrderItem.objects.filter(order_id_id__in=ids).values(
@@ -1538,7 +1538,7 @@
 #         qs = Order.objects.order_by('-date', '-id')
 #         # Keep served orders in the staff list just as in the original admin list.
 #         if section == 'kitchen':
-#             qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered'])
+#             qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered']).order_by('date', 'id')
 #         selected = list(qs[:1000])
 #         ids = [o.id for o in selected]
 #         items = list(OrderItem.objects.filter(order_id_id__in=ids).values(
@@ -1795,15 +1795,46 @@ def logged_employee(request):
                if normalized_phone(employee.phone) == phone]
     return matches[0] if len(matches) == 1 else None
 
+SPECIAL_ACCESS_FIELDS = (
+    'can_approve',
+    'can_edit_expenses',
+    'can_send_announcements',
+    'can_verify_payments',
+    'can_adjust_complaints',
+    'can_issue_cash',
+    'can_correct_attendance',
+)
+
 def approver(request):
     if owner(request):
         return True
     employee = logged_employee(request)
     return bool(employee and employee.can_approve)
 
+def has_special_access(request, flag):
+    """Restaurant admin, or a staff login with this Special Access switch on."""
+    if owner(request):
+        return True
+    employee = logged_employee(request)
+    return bool(employee and getattr(employee, flag, False))
+
+def apply_special_access(employee, data):
+    for name in SPECIAL_ACCESS_FIELDS:
+        if name in data:
+            setattr(employee, name, data.get(name) is True)
+
 def fail(message, code=400):
 
     return Response({'error': message}, status=code)
+
+def require_staff_permission(request, *keys):
+    """Owner, or a staff login whose job includes one of these permissions."""
+    if owner(request):
+        return None
+    employee = logged_employee(request)
+    if employee and any(key in staff_permissions(employee, request) for key in keys):
+        return None
+    return fail('You do not have permission for this.', 403)
 
 def parse_date(value):
 
@@ -1815,6 +1846,65 @@ def money(value):
 
 STAFF_PERMISSION_FEATURES = {'orders': 'order', 'tables': 'order', 'order_history': 'order', 'kitchen': 'order', 'items': 'order', 'billing': 'order', 'reservations': 'reservation', 'customers': 'order', 'reports': 'report', 'payments': 'payment', 'loyalty': 'loyalty', 'expenses': 'expense', 'dashboard_revenue': 'staff', 'waiter_tracking': 'staff'}
 STAFF_PERMISSION_KEYS = tuple(STAFF_PERMISSION_FEATURES)
+
+# Job title is not the login role. These defaults are what that job needs on the floor.
+# The owner can still untick a box before saving. Announcements use the title as well.
+STAFF_ROLES = ('Waiter', 'Chef', 'Manager', 'Cashier')
+# Older titles stay valid and save as the one role that has the same permissions.
+_ROLE_ALIASES = {
+    'server': 'Waiter',
+    'cook': 'Chef',
+    'kitchen': 'Chef',
+    'assistant manager': 'Manager',
+    'supervisor': 'Manager',
+}
+_FLOOR = ('orders', 'order_history', 'tables', 'billing', 'customers')
+_KITCHEN = ('kitchen', 'orders', 'items')
+_LEAD = ('orders', 'order_history', 'tables', 'kitchen', 'items', 'billing', 'reservations', 'customers', 'reports', 'waiter_tracking')
+ROLE_DEFAULT_PERMISSIONS = {
+    'waiter': _FLOOR,
+    'chef': _KITCHEN,
+    'manager': _LEAD,
+    'cashier': ('orders', 'order_history', 'billing', 'payments', 'customers'),
+}
+ROLE_ANNOUNCEMENT_AUDIENCE = {
+    'waiter': 'waiters',
+    'chef': 'kitchen',
+    'manager': 'managers',
+}
+
+def canonical_staff_role(value):
+    text = str(value or '').strip().lower()
+    if not text:
+        raise ValueError('Select a role')
+    if text in _ROLE_ALIASES:
+        return _ROLE_ALIASES[text]
+    for role in STAFF_ROLES:
+        if role.lower() == text:
+            return role
+    raise ValueError('Select a role from the list')
+
+def announcement_audiences(role, permissions):
+    """Announcement groups for a saved job title. An unknown title only receives All."""
+    audiences = ['all']
+    try:
+        role_name = canonical_staff_role(role).lower()
+    except ValueError:
+        role_name = ''
+    group = ROLE_ANNOUNCEMENT_AUDIENCE.get(role_name)
+    if group and group not in audiences:
+        audiences.append(group)
+    if 'kitchen' in (permissions or []) and 'kitchen' not in audiences:
+        audiences.append('kitchen')
+    return audiences
+
+def can_send_announcement(role):
+    """Floor leads can post an in-app announcement. Other jobs only receive them."""
+    try:
+        role_name = canonical_staff_role(role).lower()
+    except ValueError:
+        return False
+    return ROLE_ANNOUNCEMENT_AUDIENCE.get(role_name) == 'managers'
 
 def staff_plan_features(request):
     tenant = Tenant.objects.filter(schema_name=request.tenant.schema_name).first()
@@ -1830,9 +1920,24 @@ def validated_permissions(value):
         raise ValueError('Invalid staff permissions')
     return list(dict.fromkeys(value))
 
-def employee_data(e):
+def permissions_for_role(role, supplied):
+    """Use the boxes the owner sent. If they only sent the role, use that job's defaults."""
+    if supplied is None:
+        return validated_permissions(list(ROLE_DEFAULT_PERMISSIONS[str(role).strip().lower()]))
+    return validated_permissions(supplied)
 
-    return {'id': e.id, 'id_proof_type': e.id_proof_type, 'id_last_four': e.id_last_four, 'has_photo': bool(e.photo_file), 'has_id_document': bool(e.id_document_file), 'name': e.name, 'phone': e.phone, 'gender': e.gender, 'role': e.role, 'monthly_salary': str(e.monthly_salary), 'employment_type': e.employment_type, 'joining_date': str(e.joining_date), 'is_active': e.is_active, 'can_approve': e.can_approve, 'access_permissions': e.access_permissions, 'staff_login_enabled': any(normalized_phone(w.contact_number) == normalized_phone(e.phone) for w in Waiter.objects.filter(is_active=True)) if normalized_phone(e.phone) else False}
+def active_waiter_phones():
+    return {
+        normalized_phone(waiter.contact_number)
+        for waiter in Waiter.objects.filter(is_active=True)
+        if normalized_phone(waiter.contact_number)
+    }
+
+def employee_data(e, waiter_phones=None):
+    phones = active_waiter_phones() if waiter_phones is None else waiter_phones
+    phone = normalized_phone(e.phone)
+    flags = {name: bool(getattr(e, name, False)) for name in SPECIAL_ACCESS_FIELDS}
+    return {'id': e.id, 'id_proof_type': e.id_proof_type, 'id_last_four': e.id_last_four, 'has_photo': bool(e.photo_file), 'has_id_document': bool(e.id_document_file), 'name': e.name, 'phone': e.phone, 'gender': e.gender, 'role': e.role, 'monthly_salary': str(e.monthly_salary), 'employment_type': e.employment_type, 'joining_date': str(e.joining_date), 'is_active': e.is_active, 'access_permissions': e.access_permissions, 'staff_login_enabled': bool(phone and phone in phones), **flags}
 
 WEEKDAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
 
@@ -1913,6 +2018,13 @@ def sync_staff_login(employee, data, previous_phone=None):
     enabled = data.get('enable_staff_login')
     password = str(data.get('login_password') or '')
     phone = (employee.phone or '').strip()
+    # An explicit untick must disable the login even when the mobile number did not change.
+    if enabled is False:
+        existing = next((w for w in Waiter.objects.all() if normalized_phone(w.contact_number) == normalized_phone(previous_phone or phone)), None)
+        if existing:
+            existing.is_active = False
+            existing.save(update_fields=['is_active'])
+        return
     if enabled is not True and not password and previous_phone == phone:
         return
     if enabled is not True and not password and previous_phone is None:
@@ -1939,23 +2051,34 @@ def sync_staff_login(employee, data, previous_phone=None):
         existing.name = employee.name
         existing.is_active = employee.is_active
         existing.save()
-    elif enabled is False:
-        existing = next((w for w in Waiter.objects.all() if normalized_phone(w.contact_number) == normalized_phone(previous_phone or phone)), None)
-        if existing:
-            existing.is_active = False
-            existing.save(update_fields=['is_active'])
 
 class WorkforceEmployees(APIView):
 
     def get(self, request):
 
-        if owner(request) or approver(request):
+        if owner(request):
             qs = StaffEmployee.objects.order_by('id')
+            private = True
         else:
+            # Leave approvers use the leave list. Pay, ID proof and the full roster stay with the owner.
             me = logged_employee(request)
             if not me: return fail('Staff login not linked to an active employee', 403)
+            if me.can_correct_attendance:
+                return Response({'results': [
+                    {'id': person.id, 'name': person.name, 'role': person.role, 'is_active': person.is_active}
+                    for person in StaffEmployee.objects.filter(is_active=True).order_by('name')
+                ]})
             qs = StaffEmployee.objects.filter(pk=me.pk)
-        return Response({'results': [employee_data(e) for e in qs]})
+            private = False
+        phones = active_waiter_phones()
+        rows = []
+        for employee in qs:
+            row = employee_data(employee, phones)
+            if not private:
+                for key in ('monthly_salary', 'id_proof_type', 'id_last_four', 'has_photo', 'has_id_document'):
+                    row.pop(key, None)
+            rows.append(row)
+        return Response({'results': rows})
 
     def post(self, request):
 
@@ -1976,10 +2099,13 @@ class WorkforceEmployees(APIView):
             if gender not in ('Male', 'Female', 'Other'): return fail('Invalid gender')
             employment_type = request.data.get('employment_type', 'Permanent')
             if employment_type not in ('Permanent', 'Temporary'): return fail('Invalid employment type')
+            role = canonical_staff_role(request.data.get('role'))
+            supplied = request.data.get('access_permissions') if 'access_permissions' in request.data else None
 
             id_type, last_four = employee_id_metadata(request.data)
+            flags = {name: request.data.get(name) is True for name in SPECIAL_ACCESS_FIELDS}
             with transaction.atomic():
-                e = StaffEmployee.objects.create(id_proof_type=id_type, id_last_four=last_four, name=name, phone=str(request.data.get('phone', '')).strip(), gender=gender, role=str(request.data.get('role', '')).strip(), monthly_salary=salary, employment_type=employment_type, joining_date=parse_date(request.data.get('joining_date') or str(date.today())), can_approve=request.data.get('can_approve') is True, access_permissions=validated_permissions(request.data.get('access_permissions', [])))
+                e = StaffEmployee.objects.create(id_proof_type=id_type, id_last_four=last_four, name=name, phone=str(request.data.get('phone', '')).strip(), gender=gender, role=role, monthly_salary=salary, employment_type=employment_type, joining_date=parse_date(request.data.get('joining_date') or str(date.today())), access_permissions=permissions_for_role(role, supplied), **flags)
                 sync_staff_login(e, request.data)
             return Response(employee_data(e), status=201)
 
@@ -2000,9 +2126,12 @@ class WorkforceEmployeeDetail(APIView):
         try:
             previous_phone = e.phone
 
-            for field in ('name', 'phone', 'role'):
+            for field in ('name', 'phone'):
 
                 if field in request.data: setattr(e, field, str(request.data[field]).strip())
+
+            if 'role' in request.data:
+                e.role = canonical_staff_role(request.data.get('role'))
 
             if 'gender' in request.data:
 
@@ -2022,7 +2151,7 @@ class WorkforceEmployeeDetail(APIView):
 
             if 'is_active' in request.data: e.is_active = request.data['is_active'] is True
 
-            if 'can_approve' in request.data: e.can_approve = request.data['can_approve'] is True
+            apply_special_access(e, request.data)
 
             if 'access_permissions' in request.data: e.access_permissions = validated_permissions(request.data['access_permissions'])
             if 'id_proof_type' in request.data or 'id_last_four' in request.data:
@@ -2051,7 +2180,7 @@ def attendance_gps(data):
 
 class WorkforceAttendance(APIView):
     def get(self, request):
-        if not owner(request): return fail('Owner access required', 403)
+        if not has_special_access(request, 'can_correct_attendance'): return fail('Attendance correction permission required', 403)
         qs = StaffAttendance.objects.select_related('employee').order_by('-date', '-id')
         off_qs = StaffFlexibleOff.objects.select_related('employee').order_by('-date', '-id')
         employee_id = request.query_params.get('employee_id')
@@ -2071,10 +2200,10 @@ class WorkforceAttendance(APIView):
         rows.sort(key=lambda a: (a['date'], str(a['id'])), reverse=True)
         settings, _ = StaffPayrollSettings.objects.get_or_create(pk=1)
         balances = {str(e.id): off_balance(e, settings, timezone.localdate()) for e in StaffEmployee.objects.all()}
-        return Response({'results': rows[:1000], 'off_balances': balances})
+        return Response({'results': rows[:1000], 'off_balances': balances, 'week_off_mode': settings.week_off_mode})
 
     def post(self, request):
-        if not owner(request): return fail('Owner access required', 403)
+        if not has_special_access(request, 'can_correct_attendance'): return fail('Attendance correction permission required', 403)
         try:
             employee = StaffEmployee.objects.get(pk=int(request.data['employee_id']), is_active=True)
             day = parse_date(request.data.get('date') or str(timezone.localdate()))
@@ -2408,7 +2537,7 @@ class WorkforceStaffProfile(APIView):
         today = timezone.localdate()
         a = StaffAttendance.objects.filter(employee=me, date=today).first()
         return Response({'employee': {'id': me.pk, 'name': me.name, 'role': me.role,
-            'can_approve': bool(me.can_approve), 'permissions': staff_permissions(me, request)}, 'features': sorted(staff_plan_features(request)), 'today': str(today),
+            'permissions': staff_permissions(me, request), **{name: bool(getattr(me, name, False)) for name in SPECIAL_ACCESS_FIELDS}}, 'features': sorted(staff_plan_features(request)), 'today': str(today),
             'attendance': {'check_in': a.check_in.strftime('%H:%M') if a and a.check_in else None,
                            'check_out': a.check_out.strftime('%H:%M') if a and a.check_out else None,
                            'check_in_latitude': a.check_in_latitude if a else None,
@@ -2460,14 +2589,15 @@ class WorkforceStaffOperations(APIView):
         section = request.query_params.get('section', '')
         permissions = staff_permissions(me, request)
         required = {'orders': 'orders', 'history': 'order_history', 'tables': 'tables', 'kitchen': 'kitchen', 'billing': 'billing'}
-        if section not in required or required[section] not in permissions:
+        billing_open = section == 'billing' and 'payments' in permissions
+        if section not in required or (required[section] not in permissions and not billing_open):
             return fail('This section is not enabled for your account or plan', 403)
         if section == 'tables':
             return Response({'results': list(DiningTable.objects.order_by('name').values('id', 'name', 'seats', 'is_active')[:200])})
         qs = Order.objects.order_by('-date', '-id')
         # Keep served orders in the staff list just as in the original admin list.
         if section == 'kitchen':
-            qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered'])
+            qs = qs.exclude(order_status__in=['Completed', 'Cancelled', 'Delivered']).order_by('date', 'id')
         # SHARED_ORDERS_LIST_V1: same queryset, filters, sort and pagination as Admin OrderAPI.
         if section in ('orders', 'history'):
             from .orders import _date_range, ORDER_LIST_SORT
@@ -2582,7 +2712,8 @@ class WorkforceStaffOperations(APIView):
         action = request.data.get('action')
         permissions = staff_permissions(me, request)
         required = {'orders': 'orders', 'kitchen': 'kitchen', 'billing': 'billing', 'tables': 'tables'}
-        if section not in required or required[section] not in permissions:
+        billing_open = section == 'billing' and 'payments' in permissions
+        if section not in required or (required[section] not in permissions and not billing_open):
             return fail('Permission or subscription plan does not allow this action', 403)
         if section == 'tables':
             if action not in ('create_table', 'update_table', 'delete_table'):
@@ -2707,17 +2838,17 @@ class WorkforceStaffOperations(APIView):
                     order.save()
                 except Exception as exc:
                     return fail(f'Order validation failed: {exc}')
-            elif section == 'orders' and action == 'confirm':
+            elif (section == 'orders' or (section == 'billing' and 'billing' in permissions)) and action == 'confirm':
                 if order.order_status != 'Placed':
                     return fail('Only placed orders can be confirmed')
                 order.order_status = 'Confirm'
                 order.save(update_fields=['order_status'])
-            elif section == 'orders' and action == 'serve':
+            elif (section == 'orders' or (section == 'billing' and 'billing' in permissions)) and action == 'serve':
                 if order.order_status != 'Cooked':
                     return fail('Order must be cooked before serving')
                 order.order_status = 'Served'
                 order.save(update_fields=['order_status'])
-            elif section in ('orders', 'kitchen') and action == 'cooked':
+            elif (section in ('orders', 'kitchen') or (section == 'billing' and 'billing' in permissions)) and action == 'cooked':
                 if order.order_status != 'Confirm':
                     return fail('Only confirmed orders can be marked cooked')
                 order.order_status = 'Cooked'
@@ -2735,12 +2866,7 @@ class WorkforceStaffOperations(APIView):
                 item.item_status = 'Confirm'
                 item.save(update_fields=['item_status'])
             elif section == 'billing' and action == 'payment_completed':
-                if order.order_status == 'Cancelled':
-                    return fail('Cancelled orders cannot be paid')
-                if order.payment_status != 'Pending':
-                    return fail('Payment is already processed')
-                order.payment_status = 'Completed'
-                order.save(update_fields=['payment_status'])
+                return fail('Confirm payment through the existing manual payment verification endpoint', 409)
             else:
                 return fail('Unsupported action for this section')
         return Response({'status': 'updated', 'order_id': order.pk})

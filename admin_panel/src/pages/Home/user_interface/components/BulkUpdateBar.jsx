@@ -18,9 +18,7 @@ const StepButton = ({ className, label, enabled, onClick }) => (
 );
 
 // The bar under the list that updates every ticked order at once.
-const BulkUpdateBar = ({ tickedCount, newlyPlaced, pendingOrders, servedOrders, onUpdate }) => {
-  const canServePayment = canBulkMove(tickedCount, servedOrders, "Served");
-
+const BulkUpdateBar = ({ tickedCount, newlyPlaced, pendingOrders, cookedOrders, onUpdate }) => {
   return (
     <div className={style.MultiupdateContainer} id="allupdate">
       <div className={style.updateflexContainer}>
@@ -37,30 +35,15 @@ const BulkUpdateBar = ({ tickedCount, newlyPlaced, pendingOrders, servedOrders, 
               />
               <StepButton
                 className="order-btn-right"
-                label="Served"
+                label="Cooked"
                 enabled={canBulkMove(tickedCount, pendingOrders, "Confirm")}
+                onClick={() => onUpdate({ order_status: "Cooked" })}
+              />
+              <StepButton
+                className="order-btn-right"
+                label="Served"
+                enabled={canBulkMove(tickedCount, cookedOrders, "Cooked")}
                 onClick={() => onUpdate({ order_status: "Served" })}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className={style.updateflexContainer}>
-        <div className={style.statusLable} style={LABEL_STYLE}>Payment status</div>
-        <div className={style.selctedContentBox}>
-          <div className={style.updateAllOrderstatusBtnContainer}>
-            <div className={style.orderStatusArrowBtnContainerDashboard}>
-              <StepButton
-                className="payment-btn-right"
-                label="Pending"
-                enabled={canServePayment}
-                onClick={() => onUpdate({ payment_status: "Pending" })}
-              />
-              <StepButton
-                className="payment-btn-right"
-                label="Completed"
-                enabled={canServePayment}
-                onClick={() => onUpdate({ payment_status: "Completed" })}
               />
             </div>
           </div>

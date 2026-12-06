@@ -274,18 +274,23 @@
     }
 }
 
-/* The background is controlled by the restaurant owner from Settings.
-   No hard-coded image path; public login pages load it from the backend. */
+/* A restaurant photo from Settings replaces the default RestroScans background. */
 .registrationContainer {
   background-color: #183742;
-  background-image: linear-gradient(110deg, rgba(5,24,34,.75), rgba(9,55,60,.38)), var(--restaurant-login-image, none);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 .registrationContainer .FormContainer {
-  background: rgba(255,255,255,.97);
+  background: #fff;
   box-shadow: 0 20px 55px rgba(0,0,0,.25);
+}
+
+@media (min-width: 980px) {
+  .registrationContainer {
+    justify-content: flex-end;
+    padding-right: 8vw;
+  }
 }
 
 /* Inline background-image is set by the shared login hook when a tenant image is available. */

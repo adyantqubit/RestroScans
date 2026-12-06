@@ -14,6 +14,7 @@ import Billing from "./screens/Billing/user_interface/containers/Billing";
 import BillSuccess from "./screens/BillSuccess/user_interface/containers/BillSuccess";
 import "./App.css"
 import landscapeMode from './images/landscape.png'
+import { assetUrl } from './config/config'
 import GlobalColor from "./screens/Theme/user_interface/containers/GlobalColor";
 import RatingAndReview from "./screens/Rating/user_interface/containers/RatingAndReview";
 import secureLocalStorage from "react-secure-storage";
@@ -21,7 +22,7 @@ import Otppopup from "./screens/Customer/user_interface/components/Otppopup";
 
 import { getFCMToken } from './firebase';
 import { useEffect, useRef } from "react";
-import siteConfig from "./config/config";
+import siteConfig, { orderEventsOrigin } from "./config/config";
 import { Modal } from 'antd';
 import OrderDetails from "./screens/Order/user_interface/containers/OrderDetails";
 import InvoiceDetail from "./screens/Invoice/user_interface/containers/InvoiceDetail";
@@ -114,11 +115,7 @@ function App() {
         if (closed) return
         const ticket = response?.data?.data?.ticket
         if (!ticket) throw new Error('SSE ticket missing')
-        // The Next.js API rewrite uses 127.0.0.1 as its upstream Host. The SSE
-        // endpoint requires the actual restaurant hostname for tenant isolation.
-        // Connect directly to Daphne, or configure a same-host SSE reverse proxy.
-        const sseOrigin = (process.env.REACT_APP_SSE_ORIGIN ||
-          `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '');
+        const sseOrigin = orderEventsOrigin().replace(/\/$/, '');
         const stream = new EventSource(`${sseOrigin}/api/v1/order-events/stream/?${new URLSearchParams({ ticket })}`)
         source = stream
         stream.onopen = () => { attempts = 0; window.dispatchEvent(new Event("restro-order-sse-connected")) }
@@ -293,7 +290,7 @@ function App() {
       </div>
 
       <div className="inlandscapemode" id="landscape" style={{ color: colors.subHeadingColor }}>
-        <img src={landscapeMode} style={{ height: '80vh' }} alt="" className="landscapimg" />
+        <img src={assetUrl(landscapeMode)} style={{ height: '80vh' }} alt="" className="landscapimg" />
       </div>
     </BrowserRouter>
   );

@@ -3,6 +3,7 @@ import style from "../style/otp.module.css"
 import { IoIosArrowRoundBack } from "react-icons/io"
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GlobalContext } from '../../../../context/Context'
+import { assetUrl } from '../../../../config/config'
 import verificationImg from "../../../../images/verification.png"
 import OTPInput, { ResendOTP } from "otp-input-react";
 import { Spin } from 'antd';
@@ -150,7 +151,7 @@ const Otppopup = () => {
           style={{ color: colors.headingColor }}
           onClick={e => navigate(-1)} /></div>
       <div className={style.bgImgBox}>
-        <img alt="" className={style.verificationImg} src={verificationImg} />
+        <img alt="" className={style.verificationImg} src={assetUrl(verificationImg)} />
       </div>
       <div className={style.formContainer} style={{ background: colors.subheadingBackgroundColor }}>
         <div className={style.formTitle}>OTP Verification</div>

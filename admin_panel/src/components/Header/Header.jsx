@@ -62,6 +62,7 @@ const Header = (props) => {
     setMenuOpen(false);
     navigate("/Login");
     localStorage.clear();
+    sessionStorage.removeItem("restroStaffSession");
     tokenRecheck();
     Message("Successfully logged out", "warning");
   };
@@ -79,7 +80,7 @@ const Header = (props) => {
   }, [window.innerWidth]);
 
   useEffect(() => {
-    if (windowSize.innerWidth > 767) setSidebar(false)
+    if (windowSize.innerWidth > 1280) setSidebar(false)
   }, [windowSize])
 
   async function getAdminSettingData() {
@@ -116,7 +117,7 @@ const Header = (props) => {
   const staffName = String(props.staffEmployee?.name || "Staff Member").trim();
   const staffRole = String(props.staffEmployee?.role || "Staff").trim();
   const staffInitials = staffName.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  const announcementFeed = useAnnouncementFeed(staffMode, staffMode ? `staff:${props.staffEmployee?.id || ''}` : `admin:${loggedInEmail || adminProfileName}`, staffMode ? Boolean(props.staffFeatures?.includes('bulk_messaging')) : hasFeature('bulk_messaging'));
+  const announcementFeed = useAnnouncementFeed(staffMode, staffMode ? `staff:${props.staffEmployee?.id || ''}` : `admin:${loggedInEmail || adminProfileName}`, staffMode ? Boolean(props.staffFeatures?.includes('staff')) : hasFeature('staff'));
   const totalUnread = (staffMode ? 0 : unread) + announcementFeed.unread;
   const today = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 

@@ -1,7 +1,6 @@
 import {
   postCustomerDetails as requestCustomerDetails,
   checkTableNumberApi as requestTableNumber,
-  sendOrderOtp as requestSendOrderOtp,
   verifyOrderOtp as requestVerifyOrderOtp,
 } from "../api/customerApi";
 
@@ -26,10 +25,6 @@ export function customerOrderDraft(formdata, cart, restaurantName) {
     tenant: restaurantName,
     order_created_by: "Customer",
   };
-}
-
-export function sendOrderOtp(contactNumber) {
-  return requestSendOrderOtp(contactNumber);
 }
 
 export function verifyOrderOtp(contactNumber, idToken) {

@@ -18,6 +18,7 @@ class OwnerDashboardAPI(APIView):
         identity = staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name)
         if not identity:
             return Response({'error': 'Authentication required.'}, status=403)
+        employee = None
         if identity.role != ROLE_OWNER:
             employee = logged_employee(request)
             if not employee or 'dashboard_revenue' not in staff_permissions(employee, request):
@@ -63,10 +64,10 @@ class OwnerDashboardAPI(APIView):
                 'recent_orders': list(orders.order_by('-date').values('order_id', 'order_status', 'payment_status', 'final_amount', 'table_number', 'date')[:8]),
             }
             result['sales'] = sales
-        if 'reservation' in features and (identity.role == ROLE_OWNER or 'reservations' in staff_permissions(employee, request)):
+        if 'reservation' in features and (identity.role == ROLE_OWNER or (employee and 'reservations' in staff_permissions(employee, request))):
             reservations = Reservation.objects.filter(date=today)
             result['reservations'] = {'today': reservations.count(), 'pending': reservations.filter(reservation_status='Pending').count(), 'confirmed': reservations.filter(reservation_status='Confirm').count()}
-        if 'expense' in features and (identity.role == ROLE_OWNER or 'expenses' in staff_permissions(employee, request)):
+        if 'expense' in features and (identity.role == ROLE_OWNER or (employee and 'expenses' in staff_permissions(employee, request))):
             expenses = RestaurantExpense.objects.filter(expense_date=today)
             amount = expenses.aggregate(total=Sum('amount'))['total'] or 0
             result['expenses'] = {'today': float(amount), 'entries': expenses.count()}

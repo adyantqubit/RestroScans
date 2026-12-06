@@ -174,7 +174,7 @@ class StaffOrderActions(APIView):
         order = self._order(request.data.get('order_id'))
         if not order:
             return Response({'error': 'Order not found.'}, status=404)
-        if order.order_status in ('Cancelled', 'Completed', 'Delivered') or order.payment_status == 'Completed':
+        if order.order_status in ('Cancelled', 'Completed', 'Delivered') or order.payment_status in ('Completed', 'Paid'):
             return Response({'error': 'This order is closed and cannot be edited.'}, status=409)
         with transaction.atomic():
             order = Order.objects.select_for_update().get(pk=order.pk)

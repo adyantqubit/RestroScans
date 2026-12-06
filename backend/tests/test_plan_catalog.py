@@ -1,5 +1,6 @@
 """Plan codes and API gates, without a database."""
 
+import json
 import os
 import unittest
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from admin_app.plan_catalog import (  # noqa: E402
     order_write_data,
     plan_denied,
     plan_name_of,
+    subscription_ended,
     required_feature,
 )
 
@@ -51,6 +53,34 @@ class PlanCatalogTests(unittest.TestCase):
         self.assertEqual(required_feature(request.path_info), '')
         self.assertIsNone(plan_denied(request))
 
+    def test_offer_reads_are_empty_and_offer_writes_are_refused_without_discount(self):
+        request = restaurant()
+        request.method = 'GET'
+        request.path_info = '/api/v1/offer-details/'
+        self.assertEqual(required_feature(request.path_info, 'GET'), '')
+        empty = plan_denied(request)
+        self.assertEqual(empty.status_code, 200)
+        body = json.loads(empty.content)
+        self.assertEqual(body['offerBanner'], [])
+        self.assertEqual(body['offerItemList'], [])
+
+        request.method = 'POST'
+        self.assertEqual(required_feature(request.path_info, 'POST'), 'discount')
+        denied = plan_denied(request)
+        self.assertEqual(denied.status_code, 403)
+
+    def test_login_lockout_counts_failures_for_one_account(self):
+        from common.login_guard import clear_failures, record_failure, too_many_attempts
+
+        bucket = 'test-owner:127.0.0.1:audit@example.com'
+        clear_failures(bucket)
+        self.assertFalse(too_many_attempts(bucket))
+        for _ in range(8):
+            record_failure(bucket)
+        self.assertTrue(too_many_attempts(bucket))
+        clear_failures(bucket)
+        self.assertFalse(too_many_attempts(bucket))
+
     def test_public_site_is_not_gated(self):
         request = SimpleNamespace(path_info='/api/v1/customer-details/', tenant=SimpleNamespace(schema_name='public'))
         self.assertIsNone(plan_denied(request))
@@ -67,6 +97,26 @@ class PlanCatalogTests(unittest.TestCase):
     def test_no_plan_is_the_starter_set(self):
         self.assertIn('menu', STARTER)
         self.assertNotIn('order', STARTER)
+
+
+class SubscriptionTests(unittest.TestCase):
+    def test_active_without_an_end_date_stays_open(self):
+        tenant = SimpleNamespace(schema_name='cafe', subscription_status='active', subscription_ends_on=None)
+        self.assertFalse(subscription_ended(tenant))
+
+    def test_expired_status_and_a_past_date_both_block(self):
+        from datetime import date
+        expired = SimpleNamespace(schema_name='cafe', subscription_status='expired', subscription_ends_on=None)
+        lapsed = SimpleNamespace(schema_name='cafe', subscription_status='trial', subscription_ends_on=date(2020, 1, 1))
+        self.assertTrue(subscription_ended(expired))
+        self.assertTrue(subscription_ended(lapsed))
+        request = restaurant('delicious')
+        request.tenant.subscription_status = 'expired'
+        request.tenant.subscription_ends_on = None
+        request.path_info = '/api/v1/all-orders/'
+        request.method = 'GET'
+        denied = plan_denied(request)
+        self.assertEqual(denied.status_code, 403)
 
 
 class ChoiceFieldTests(unittest.TestCase):
@@ -86,10 +136,12 @@ class ChoiceFieldTests(unittest.TestCase):
         self.assertTrue(missing_requirements(['discount']))
         self.assertEqual(missing_requirements(['order', 'discount', 'payment']), [])
 
-    def test_a_blank_plan_is_reported_as_starter_without_a_lookup(self):
-        restaurant = SimpleNamespace(Subscribe_plan='')
+    def test_a_blank_plan_is_reported_as_starter(self):
+        from admin_app.plan_catalog import codes_for_plan
+
+        restaurant = SimpleNamespace(Subscribe_plan='', pk=None)
         self.assertEqual(plan_name_of(restaurant), 'starter')
-        self.assertEqual(codes_for_tenant(restaurant), list(STARTER))
+        self.assertEqual(codes_for_tenant(restaurant), codes_for_plan(''))
 
     def test_an_extra_feature_stays_on_the_restaurant_it_was_added_to(self):
         defaults = ['menu', 'admin', 'order']

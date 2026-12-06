@@ -32,7 +32,7 @@ export function useAnnouncementFeed(staffMode, identityKey, enabled = true) {
       running = true;
       const current = ++sequence;
       try {
-        const response = await announcementRequest(staffMode, 'get', null, undefined, !staffMode);
+        const response = await announcementRequest(staffMode, 'get', null, undefined, true);
         if (active && current === sequence) { setRows(response.data.results || []); setHistory(response.data.history || []); setCanManage(Boolean(response.data.can_manage)); setError(''); }
       } catch (_) { if (active && current === sequence) setError('Unable to refresh announcements.'); }
       finally { running = false; if (active && pending) { pending = false; schedule(); } }

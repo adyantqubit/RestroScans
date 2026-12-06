@@ -1,4 +1,4 @@
-import useRestaurantLoginBackground from "./useRestaurantLoginBackground";
+import useRestaurantLoginBackground, { loginBackgroundStyle } from "./useRestaurantLoginBackground";
 import React, { useEffect, useRef } from 'react'
 import style from "../style/login.module.css"
 import image from "../../../../assets/registerbg.jpg"
@@ -74,6 +74,7 @@ const Login = () => {
         if (errors.length == 0)
             loginRestaurant(inputs).then(async (res) => {
                 if (res.token) {
+                    sessionStorage.removeItem("restroStaffSession");
                     localStorage.removeItem("waiterData");
                     localStorage.removeItem("userData");
                     localStorage.removeItem("token");
@@ -112,7 +113,7 @@ const Login = () => {
     return (
         <>
 
-            <div className={style.registrationContainer} style={loginBackgroundUrl ? {backgroundImage: `linear-gradient(105deg, rgba(7,23,35,.65), rgba(9,48,54,.35)), url(${JSON.stringify(loginBackgroundUrl)})`} : undefined}>
+            <div className={style.registrationContainer} style={loginBackgroundStyle(loginBackgroundUrl)}>
                 <div className={style.BackgroundImageContainer}>
                     <img className={style.RegisterImg} alt="" src={image} />
                 </div>

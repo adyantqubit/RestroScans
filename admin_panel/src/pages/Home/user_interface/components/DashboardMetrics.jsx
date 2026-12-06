@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MdReceiptLong, MdPendingActions, MdRestaurant, MdPayments, MdCheckCircle, MdCancel } from "react-icons/md";
+import { MdReceiptLong, MdPendingActions, MdSoupKitchen, MdRestaurant, MdPayments, MdCancel, MdCheckCircle } from "react-icons/md";
 import { loadDashboard } from "../../services/homeService";
 import { hasFeature } from "../../../../plans";
 
 const cards = [
   ["Placed", "todays_newly_placed_orders", MdReceiptLong, "blue", "/Order"],
   ["Pending", "todays_pending_orders", MdPendingActions, "orange", "/Order"],
-  ["Served", "todays_served_orders", MdRestaurant, "teal", "/Order"],
+  ["Cooked", "todays_cooked_orders", MdSoupKitchen, "teal", "/Order"],
+  ["Served", "todays_served_orders", MdRestaurant, "green", "/Order"],
   ["Paid", "todays_paid_orders", MdPayments, "green", "/Order"],
-  ["Completed", "todays_completed_orders", MdCheckCircle, "blue", "/Order"],
   ["Cancelled", "todays_cancelled_orders", MdCancel, "orange", "/Order"],
 ];
 

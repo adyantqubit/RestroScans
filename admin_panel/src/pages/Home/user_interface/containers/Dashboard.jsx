@@ -8,6 +8,8 @@ import OrderCreation from '../components/OrderCreation'
 import CustomButton from '../../../../components/erp/CustomButton'
 import { useDashboardState } from "../../usestate/dashboardState";
 import { hasFeature } from '../../../../plans';
+import { floorNotice, isPlacedOrder } from '../../../../live/orderAlerts';
+import { playChime } from '../../../../live/orderLive';
 
 const StaffTableDashboard = lazy(() => import('../../../Dashboard/Dashboard').then(module => ({ default: module.StaffTableDashboard })));
 
@@ -24,6 +26,7 @@ function restaurantName() {
 const Dashboard = () => {
   const { enableHeader } = useApp();
   const [showFloorOperations, setShowFloorOperations] = useState(false);
+  const [newOrderNotice, setNewOrderNotice] = useState('');
   const navigate = useNavigate();
   useEffect(() => {
     enableHeader()
@@ -44,7 +47,13 @@ const Dashboard = () => {
   }, [seatAt]);
 
   useEffect(() => {
-    const onLive = () => setRecall((current) => [...current, String(Date.now())])
+    const onLive = (event) => {
+      setRecall((current) => [...current, String(Date.now())])
+      const detail = event.detail || {}
+      if (!isPlacedOrder(detail)) return
+      playChime('floor')
+      setNewOrderNotice(floorNotice(detail))
+    }
     window.addEventListener('order-live', onLive)
     return () => window.removeEventListener('order-live', onLive)
   }, [])
@@ -63,6 +72,12 @@ const Dashboard = () => {
           <CustomButton type="button" onClick={() => setOrderPopupvisible(true)}>New order</CustomButton>
         </div>
       </div>
+
+      {newOrderNotice ? (
+        <div role="status" style={{ margin: '0 0 16px', padding: '12px 16px', borderRadius: 10, background: '#fff6d8', color: '#7a4b00', fontWeight: 700 }}>
+          {newOrderNotice}
+        </div>
+      ) : null}
 
       <OrderCreation recall={recall} setRecall={setRecall} IsOrderPopupVisible={IsOrderPopupVisible} setOrderPopupvisible={setOrderPopupvisible} seatTable={seatTable} seatAt={seatAt} />
       <DashboardMetrics recall={recall} />

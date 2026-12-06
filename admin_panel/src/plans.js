@@ -17,6 +17,8 @@ const ALIASES = {
   'staff management': 'staff',
   expense: 'expense',
   account: 'account',
+  'bulk messaging': 'bulk_messaging',
+  'cash handover': 'cash_handover',
 };
 
 function featureCode(value) {

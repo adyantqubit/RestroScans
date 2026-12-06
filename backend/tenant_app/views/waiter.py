@@ -58,19 +58,34 @@ class WaiterAPI(APIView):
 
 class WaiterAuthenticateAPI(APIView):
     def post(self, request, tenant):
-        login_id = (request.data.get('contact_number') or '').strip()
-        waiter = Waiter.objects.filter(contact_number__iexact=login_id).first()
-        if waiter is None:
-            return Response({'error': 'Please enter valid contact number'})
+        from common.login_guard import clear_failures, client_bucket, record_failure, too_many_attempts
 
-        valid, needs_upgrade = verify_password(request.data.get('password'), waiter.password)
-        if not valid:
-            return Response({'error': 'Please enter valid password'})
+        login_id = (request.data.get('contact_number') or '').strip()
+        bucket = client_bucket(request, 'staff', login_id)
+        if too_many_attempts(bucket):
+            return Response(
+                {'error': 'Too many sign-in attempts. Please wait 15 minutes and try again.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        waiter = Waiter.objects.filter(contact_number__iexact=login_id).first()
+        valid, needs_upgrade = (False, False)
+        if waiter is not None:
+            valid, needs_upgrade = verify_password(request.data.get('password'), waiter.password)
+        if waiter is None or not valid:
+            record_failure(bucket)
+            return Response({'error': 'Invalid mobile number or password'}, status=status.HTTP_401_UNAUTHORIZED)
+        clear_failures(bucket)
         if needs_upgrade:
             waiter.password = hash_password(request.data.get('password'))
             waiter.save(update_fields=['password'])
         if not waiter.is_active:
-            return Response({'error': 'Waiter is not active'})
+            return Response({'error': 'This staff account is inactive.'}, status=status.HTTP_403_FORBIDDEN)
+        from admin_app.plan_catalog import subscription_ended
+        if subscription_ended(request.tenant):
+            return Response(
+                {'error': 'This restaurant subscription has ended. Renew it to continue.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         access_token, refresh_token = issue_tokens(waiter.id, ROLE_WAITER, request.tenant.schema_name)
         from admin_app.plan_catalog import codes_for_tenant
@@ -97,9 +112,12 @@ class WaiterDashboardAPI(APIView):
         own_orders = Order.objects.filter(date__gte=today, waiter_contact_number=waiter.contact_number).order_by('-id')
 
         newly_placed = own_orders.filter(order_status='Placed')
-        pending = own_orders.filter(~Q(order_status='Placed'), Q(payment_status='Pending') | Q(payment_status='Paid'))
-        completed = own_orders.filter(payment_status='Completed')
-        order_items = OrderItem.objects.filter(date__gte=today).select_related('order_id').order_by('-id')
+        pending = own_orders.filter(~Q(order_status='Placed'), payment_status='Pending')
+        completed = own_orders.filter(payment_status__in=('Completed', 'Paid'))
+        order_items = OrderItem.objects.filter(
+            date__gte=today,
+            order_id__waiter_contact_number=waiter.contact_number,
+        ).select_related('order_id').order_by('-id')
 
         restaurant = request.tenant.restaurant_name
         return Response({

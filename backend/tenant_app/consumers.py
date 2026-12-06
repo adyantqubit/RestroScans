@@ -5,8 +5,8 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 
-from common.tenant_resolution import is_private_address, tenant_slug_from_host
-from .services.ws_ticket import read_ws_ticket
+from common.tenant_resolution import tenant_slug_from_host
+from .services.ws_ticket import decode_ws_ticket
 
 
 class OrderEventsConsumer(AsyncWebsocketConsumer):
@@ -14,16 +14,21 @@ class OrderEventsConsumer(AsyncWebsocketConsumer):
         query = parse_qs(self.scope.get('query_string', b'').decode('utf-8'))
         host = _header(self.scope, 'host')
         slug = tenant_slug_from_host(host, getattr(settings, 'BASE_DOMAIN', 'restroscans.com'))
-        if not slug and is_private_address(host):
-            slug = (query.get('tenant') or [''])[0].strip().lower()
-        ticket = (query.get('ticket') or [''])[0].strip()
-        schema = await _schema_for(slug) if slug else None
+        ticket = decode_ws_ticket((query.get('ticket') or [''])[0].strip())
+        if ticket is None:
+            await self.close()
+            return
+        if slug and slug != ticket.get('tenant'):
+            schema = await _schema_for(slug)
+            if schema != ticket.get('tenant'):
+                await self.close()
+                return
+        schema = await _schema_for(ticket.get('tenant'))
         if not schema:
             await self.close()
             return
-        # The ticket (from POST order-events/ws-ticket/) says whether this is staff or one order's customer.
-        order_id = read_ws_ticket(ticket, schema)
-        if order_id is None or order_id == '__public_catalog__':
+        order_id = ticket.get('order_id') or ''
+        if order_id == '__public_catalog__':
             await self.close()
             return
         self.order_id = order_id

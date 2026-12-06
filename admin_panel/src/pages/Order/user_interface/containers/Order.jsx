@@ -18,6 +18,7 @@ import {
   displayDateTime,
   slipDateTime,
 } from "../../services/orderService";
+import { dateFromIso, IndiaDateInput, isoDate } from "../../../../utils/indiaDate";
 import * as SortIcons from "react-icons/bs";
 
 import {
@@ -26,11 +27,13 @@ import {
   MdCheckCircle,
 } from "react-icons/md";
 
-import config from "../../../../config/config";
+import config, { tenantFromHost } from "../../../../config/config";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useApp } from "../../../../Context/AppContext";
 import PrintBill from "../../../Home/user_interface/components/PrintBill";
 import { PrintKot } from "../../../Home/user_interface/components/PrintKot";
+import { isAcceptedOrder, kitchenNotice } from "../../../../live/orderAlerts";
+import { playChime } from "../../../../live/orderLive";
 import DatePicker from "react-date-picker";
 import {
   AiFillCalendar,
@@ -78,14 +81,19 @@ const ORDER_STATUS_FILTERS = [
   { value: "Cancelled", label: "Cancelled" },
 ];
 
-const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
+const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed, specialAccess = {} }) => {
   const staffSection = typeof staffMode === "string" ? staffMode : "orders";
   const isStaff = Boolean(staffMode);
+  const canVerifyGuestPayment = !isStaff || Boolean(specialAccess.can_verify_payments);
+  const canAdjustComplaint = !isStaff || Boolean(specialAccess.can_adjust_complaints);
   const [staffError, setStaffError] = useState("");
   const [activity, setActivity] = useState({});
   const [paymentBusy, setPaymentBusy] = useState(null);
   const [activityError, setActivityError] = useState("");
   const latestOrders = useRef([]);
+  const staffSectionRef = useRef(staffSection);
+  staffSectionRef.current = staffSection;
+  const [kitchenAlert, setKitchenAlert] = useState("");
   const activityBusy = useRef(false);
   const orderFetchBusy = useRef(false);
   const orderFetchQueued = useRef(false);
@@ -322,9 +330,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     } catch (error) {
       console.warn("Invalid staff session", error);
     }
-    const host = window.location.hostname.toLowerCase();
-    if (host.endsWith(".restroscans.com")) return host.split(".")[0];
-    return null;
+    return tenantFromHost() || null;
   };
 
   const acknowledgeComplaint = async (order) => {
@@ -387,14 +393,15 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
         try {
           const data = await staffApi("get", filteringCriteria);
           const returnedRows = Array.isArray(data.results) ? data.results : [];
+          const rankedRows = returnedRows;
           const pageSize = Math.max(1, Number(listPerPage) || 10);
           const pageNumber = Math.max(1, Number(currentPage) || 1);
-          const totalCount = Number(data.orderListCount ?? data.totalCount ?? returnedRows.length);
+          const totalCount = Number(data.orderListCount ?? data.totalCount ?? rankedRows.length);
           // Compatible with both paginated and legacy full-list staff responses.
           // A full-list response must be sliced locally; already paginated responses must not.
-          const visibleRows = returnedRows.length > pageSize
-            ? returnedRows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
-            : returnedRows;
+          const visibleRows = rankedRows.length > pageSize
+            ? rankedRows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+            : rankedRows;
           setOrderCount(Number.isFinite(totalCount) ? totalCount : returnedRows.length);
           // Staff list already includes the items for the current page.
           const complaintCounts = new Map();
@@ -444,7 +451,13 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
     let pending = null;
     let complaintPending = false;
     const onLive = (event) => {
-      const complaint = event.detail?.event_type === "OrderModified" && /^(Customer complaint on order |Complaint acknowledged on order )/.test(String(event.detail?.summary || ""));
+      const detail = event.detail || {};
+      if (staffSectionRef.current === "kitchen" && isAcceptedOrder(detail)) {
+        playChime("kitchen");
+        setKitchenAlert(kitchenNotice(detail));
+        setCurrentPage(1);
+      }
+      const complaint = detail.event_type === "OrderModified" && /^(Customer complaint on order |Complaint acknowledged on order )/.test(String(detail.summary || ""));
       if (complaint) complaintPending = true;
       if (!complaintPending && Date.now() < localStatusRefreshUntil.current) return;
       if (pending) clearTimeout(pending);
@@ -484,6 +497,13 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
   };
   const openMenuDetails = (id) => {
     alert(id);
+  };
+
+  const showServiceStep = (orderDetail) => {
+    const step = nextServiceStep(orderDetail);
+    if (!step) return false;
+    if (!isStaff || staffSection === "orders" || (staffSection === "billing" && specialAccess?.can_bill_service)) return true;
+    return staffSection === "kitchen" && orderDetail.order_status === "Confirm";
   };
 
   const advanceOrder = async (orderDetail) => {
@@ -592,6 +612,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
           recordId={editingOrderId}
           complaintRequest={complaintRequest}
           staffMode={isStaff}
+          canAdjustComplaints={canAdjustComplaint}
           onSaved={() => { closeOrderForm(); allOrders(); }}
           onClose={closeOrderForm}
         />
@@ -616,6 +637,9 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
       hasRows={Boolean(orders && orders.length > 0)}
     >
       {staffError && <div role="alert" style={{ color: "#b91c1c", padding: 12 }}>{staffError}</div>}
+      {staffSection === "kitchen" && kitchenAlert ? (
+        <div role="status" style={{ margin: "0 0 12px", padding: "12px 16px", borderRadius: 10, background: "#e7f6ef", color: "#0f6b45", fontWeight: 700 }}>{kitchenAlert}</div>
+      ) : null}
       {isLoader == true ? <Loader /> :
         <div >
 
@@ -623,47 +647,29 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
             <div className={style.filterButtonContainer}>
               <div className={style.dateContainer}>
                 <div className={style.datepicker1}>
-                  <input
-                    type="date"
-                    max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => {
-                      setFromDate(new Date(e.target.value));
+                  <IndiaDateInput
+                    id="fromDate"
+                    label="From date"
+                    max={isoDate(new Date())}
+                    value={isoDate(fromDate)}
+                    onChange={(value) => {
+                      setFromDate(dateFromIso(value));
                       setDateValidation(false);
                     }}
-                    style={{
-                      border: "1px solid",
-                      padding: "2px",
-                      borderRadius: "5px",
-                    }}
-                    id="fromDate"
-                    className={style.calendar}
                   />
                 </div>
                 <div className={style.datepicker1}>
-                  <input
-                    type="date"
-                    min={
-                      fromDate != null
-                        ? fromDate.getFullYear() +
-                        "-" +
-                        ("0" + (fromDate.getMonth() + 1)).slice(-2) +
-                        "-" +
-                        ("0" + fromDate.getDate()).slice(-2)
-                        : null
-                    }
-                    max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => {
-                      setToDate(new Date(e.target.value));
+                  <IndiaDateInput
+                    id="toDate"
+                    label="To date"
+                    min={fromDate ? isoDate(fromDate) : undefined}
+                    max={isoDate(new Date())}
+                    value={isoDate(toDate)}
+                    disabled={fromDate == null}
+                    onChange={(value) => {
+                      setToDate(dateFromIso(value));
                       setDateValidation(false);
                     }}
-                    style={{
-                      border: "1px solid",
-                      padding: "2px",
-                      borderRadius: "5px",
-                    }}
-                    id="toDate"
-                    disabled={fromDate != null ? false : true}
-                    className={style.calendar}
                   />
                 </div>
               </div>
@@ -847,6 +853,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                   </div>
 
                   <div className={style.subtotalColumn}>Sub-Total</div>
+                  <div className={style.billDiscountColumn}>Discount</div>
                   <div
                     className={style.cgstColumn}
                   >
@@ -1010,7 +1017,15 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                             className={`${style.orderStatusColumn} ${style.commonColumnData} `}
                             style={{ display: "flex", justifyContent: "center", gap: "6px", flexWrap: "wrap" }}
                           >
-                            {(!isStaff || staffSection === "orders") && nextServiceStep(orderDetail) ? (
+                            {staffSection === "kitchen" && orderDetail.order_status !== "Placed" && orderDetail.order_status !== "Cancelled" ? (
+                              <button type="button" className="desk-action" onClick={() => PrintKot(
+                                orderDetail,
+                                orderItems?.filter((line) => line.item_status != "cancelled" && line.order_id == orderDetail.order_id),
+                                restroDetail,
+                                gstFssai
+                              )}>Print KOT</button>
+                            ) : null}
+                            {showServiceStep(orderDetail) ? (
                               <button type="button" className="desk-action" onClick={() => advanceOrder(orderDetail)}>
                                 {nextServiceStep(orderDetail).label}
                               </button>
@@ -1037,7 +1052,7 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                             )}
                           </div>
                           <div className={`${style.paymentStatusColumn} ${style.commonColumnData} `}>
-                            {activity[String(orderDetail.id)]?.verification_state === "awaiting_verification" ? (
+                            {canVerifyGuestPayment && activity[String(orderDetail.id)]?.verification_state === "awaiting_verification" ? (
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, width: "100%" }}>
                                 <button type="button" title="Approve after checking actual payment"
                                   aria-label={`Approve payment ${orderDetail.order_id}`}
@@ -1056,6 +1071,12 @@ const Order = ({ staffMode = false, focusOrderId = null, onFocusConsumed }) => {
                             className={`${style.subtotalColumn} ${style.commonColumnData} `}
                           >
                             {money(orderDetail.sub_total)}
+                          </div>
+                          <div
+                            className={`${style.billDiscountColumn} ${style.commonColumnData} `}
+                            title={Number(orderDetail.loyality_point_price) > 0 ? `Includes loyalty ${money(orderDetail.loyality_point_price)}` : "Discount in rupees"}
+                          >
+                            {money(Number(orderDetail.discount_rupees || 0) + Number(orderDetail.loyality_point_price || 0))}
                           </div>
                           <div
                             className={`${style.cgstColumn} ${style.commonColumnData} `}

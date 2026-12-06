@@ -17,6 +17,7 @@ import Screen from "../../../../components/erp/Screen";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../../../Context/AppContext";
 import DatePicker from 'react-date-picker';
+import { dateFromIso, IndiaDateInput, isoDate } from "../../../../utils/indiaDate";
 import { AiFillCalendar, AiFillEye, AiOutlineCalendar, AiOutlineClose, AiOutlineSortAscending } from 'react-icons/ai';
 import { useOrderItemState } from "../../usestate/orderItemState";
 
@@ -229,28 +230,10 @@ const OrderItem = () => {
             <div className={style.dateContainer}>
               <div className={style.datepicker1}>
 
-                <input
-                  type="date"
-                  max={new Date().toISOString().split("T")[0]}
-                  onChange={(e) => { setFromDate(new Date(e.target.value)); setDateValidation(false); }}
-                  style={{ border: "1px solid", padding: "2px", borderRadius: "5px" }}
-                  id="fromDate"
-                  className={style.calendar}
-                />
+                <IndiaDateInput id="fromDate" label="From date" max={isoDate(new Date())} value={isoDate(fromDate)} onChange={(value) => { setFromDate(dateFromIso(value)); setDateValidation(false); }} />
               </div>
               <div className={style.datepicker1}>
-                <input
-                  type="date"
-                  min={fromDate != null ? fromDate.getFullYear() + "-" +
-                    ("0" + (fromDate.getMonth() + 1)).slice(-2) + "-" +
-                    ("0" + (fromDate.getDate())).slice(-2) : null}
-                  max={new Date().toISOString().split("T")[0]}
-                  onChange={e => { setToDate(new Date(e.target.value)); setDateValidation(false); }}
-                  style={{ border: "1px solid", padding: "2px", borderRadius: "5px" }}
-                  id="toDate"
-                  disabled={fromDate != null ? false : true}
-                  className={style.calendar}
-                />
+                <IndiaDateInput id="toDate" label="To date" min={fromDate ? isoDate(fromDate) : undefined} max={isoDate(new Date())} value={isoDate(toDate)} disabled={fromDate == null} onChange={(value) => { setToDate(dateFromIso(value)); setDateValidation(false); }} />
               </div>
             </div>
             <div className={style.dateValidation}>{dateValidation && "Please enter start and end date!"} </div>

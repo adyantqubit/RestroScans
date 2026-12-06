@@ -7,18 +7,19 @@ import httpClient from '../../http/http_client';
 import siteConfig from '../../config/config';
 import NewOrderDesk from '../Order/user_interface/components/NewOrderDesk';
 import './Dashboard.css';
+import { formatInDateTime } from '../../utils/indiaDate';
 
 // Shared UI: the original Owner Dashboard accordion markup and CSS selectors.
 function DashboardAccordion({ title, subtitle, expanded, onToggle, children, className = '' }) {
   return (
     <section className={`od-panel od-dashboard-accordion ${className}`.trim()}>
-      <button type="button" className="od-dashboard-accordion-toggle" aria-expanded={expanded} onClick={onToggle}>
+      {onToggle ? <button type="button" className="od-dashboard-accordion-toggle" aria-expanded={expanded} onClick={onToggle}>
         <span className="od-dashboard-accordion-label">
           <strong>{title}</strong>
           {subtitle && <small>{subtitle}</small>}
         </span>
         <strong>{expanded ? '▲ Collapse' : '▼ Expand'}</strong>
-      </button>
+      </button> : <div className="od-dashboard-accordion-toggle" style={{ cursor: 'default' }}><span className="od-dashboard-accordion-label"><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span></div>}
       {expanded && <div className="od-dashboard-accordion-content">{children}</div>}
     </section>
   );
@@ -123,14 +124,14 @@ function StaffTableDashboard({ session, onOrders, canManageKitchen = false, canE
   return <div className="stdRoot">
     <div className="stdHeading"><div><span>RESTAURANT OPERATIONS</span><h1>{adminMode ? 'Floor & Table Operations' : ''}</h1><p>Select a floor and table to manage seating or take an order.</p></div><button onClick={reload}>Refresh</button></div>
     {error && <p className="stdError">{error}</p>}
-    <div className="stdStats"><div><strong>{data.tables.length}</strong><span>Total Tables</span></div><div><strong>{count('available')}</strong><span className="stdStatLabel"><i className="stdDot stdDotGreen" />Available</span></div><div><strong>{count('occupied')}</strong><span className="stdStatLabel"><i className="stdDot stdDotYellow" />Occupied</span></div><div><strong>{count('unavailable')}</strong><span className="stdStatLabel"><i className="stdDot stdDotRed" />Unavailable</span></div></div>
+    <div className="stdStats"><div><strong>{data.tables.length}</strong><span>Total Tables</span></div><div><strong>{count('available')}</strong><span className="stdStatLabel"><i className="stdDot stdDotGreen" />Available</span></div><div><strong>{count('reserved')}</strong><span className="stdStatLabel"><i className="stdDot stdDotYellow" />Reserved</span></div><div><strong>{count('unavailable')}</strong><span className="stdStatLabel"><i className="stdDot stdDotRed" />Unavailable</span></div></div>
     {data.unavailable_items?.length > 0 && <div className="stdAvailabilityAlert" role="status">Kitchen alert · Unavailable now: {data.unavailable_items.map(x => x.name).join(', ')}</div>}
     <div className="stdFloorGroups">{floorGroups.map(group => <section className="stdFloorSection" key={group.id} aria-label={`${group.name} tables`}>
       <div className="stdFloorHeading"><h2>{group.name}</h2><span>{group.tables.length} {group.tables.length === 1 ? 'Table' : 'Tables'}</span></div>
-      <div className="stdGrid">{group.tables.map(t => <button key={t.id} type="button" className={`stdTable ${t.status} ${selected?.id === t.id ? 'selected' : ''}`} onClick={() => { setSelected(t); setTableSelectionVersion(v => v + 1); }} aria-label={`${group.name}, ${t.name}, ${t.status}`}><span className="stdTableIcon" aria-hidden="true">▣</span><strong>{t.name}</strong><span className="stdTableStatus">{t.status === 'available' ? 'Available' : t.status === 'occupied' ? 'Occupied' : 'Unavailable'}</span>{t.order && <><small className="stdTableOrder">Order: {t.order.order_id}</small><small className="stdTableDate">{t.order.date ? new Date(t.order.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) : 'Date unavailable'}</small></>}</button>)}</div>
+      <div className="stdGrid">{group.tables.map(t => <button key={t.id} type="button" className={`stdTable ${t.status} ${selected?.id === t.id ? 'selected' : ''}`} onClick={() => { setSelected(t); setTableSelectionVersion(v => v + 1); }} aria-label={`${group.name}, ${t.name}, ${t.status}`}><span className="stdTableIcon" aria-hidden="true">▣</span><strong>{t.name}</strong><span className="stdTableStatus">{t.status === 'available' ? 'Available' : t.status === 'occupied' ? 'Occupied' : t.status === 'reserved' ? 'Reserved' : 'Unavailable'}</span>{t.order && <><small className="stdTableOrder">Order: {t.order.order_id}</small><small className="stdTableDate">{t.order.date ? formatInDateTime(t.order.date) : 'Date unavailable'}</small></>}</button>)}</div>
     </section>)}</div>
     {!floorGroups.length && <p>No tables available. Add them from Admin → Floors & Tables.</p>}
-    {selected && <section className="stdActions" ref={tableActionsRef}><div><h2>{selected.floor_name} · {selected.name}</h2><p>Current status: {selected.status}{selected.order ? ` · ${selected.order.order_id}` : ''}</p></div><div className="stdActionButtons">{canEditOrders && selected.status !== 'unavailable' && !selected.order && <button onClick={() => setOrdering(true)}>+ Take Order</button>}{selected.order && <button onClick={() => onOrders?.(selected.order.id)}>View Orders</button>}{/* {canEditOrders && selected.status === 'available' && <button disabled={busy} onClick={() => setStatus('occupied')}>Mark Occupied</button>} */}{canEditOrders && selected.status === 'occupied' && !selected.order && <button disabled={busy} onClick={() => setStatus('available')}>Mark Available</button>}{canEditOrders && !selected.order && <button disabled={busy} onClick={() => setStatus(selected.status === 'unavailable' ? 'available' : 'unavailable')}>{selected.status === 'unavailable' ? 'Enable Table' : 'Mark Unavailable'}</button>}<button className="stdLight" onClick={() => setSelected(null)}>Close</button></div></section>}
+    {selected && <section className="stdActions" ref={tableActionsRef}><div><h2>{selected.floor_name} · {selected.name}</h2><p>Current status: {selected.status}{selected.order ? ` · ${selected.order.order_id}` : ''}</p></div><div className="stdActionButtons">{canEditOrders && selected.status !== 'unavailable' && !selected.order && <button onClick={() => setOrdering(true)}>+ Take Order</button>}{selected.order && <button onClick={() => onOrders?.(selected.order.id)}>View Orders</button>}{/* {canEditOrders && selected.status === 'available' && <button disabled={busy} onClick={() => setStatus('occupied')}>Mark Occupied</button>} */}{canEditOrders && selected.status === 'occupied' && !selected.order && <button disabled={busy} onClick={() => setStatus('available')}>Mark Available</button>}{canEditOrders && selected.status === 'available' && !selected.order && <button disabled={busy} onClick={() => setStatus('reserved')}>Reserve Table</button>}{canEditOrders && selected.status === 'reserved' && !selected.order && <button disabled={busy} onClick={() => setStatus('available')}>Release Reservation</button>}{canEditOrders && !selected.order && selected.status !== 'reserved' && <button disabled={busy} onClick={() => setStatus(selected.status === 'unavailable' ? 'available' : 'unavailable')}>{selected.status === 'unavailable' ? 'Enable Table' : 'Mark Unavailable'}</button>}<button className="stdLight" onClick={() => setSelected(null)}>Close</button></div></section>}
   </div>;
 }
 
@@ -200,7 +201,7 @@ function WaiterTracking({ session = null }) {
 // Original owner metrics, charts, and dashboard content.
 const currency = (value) => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const num = (value) => Number(value || 0).toLocaleString('en-IN');
-const dateTime = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+const dateTime = (value) => value ? formatInDateTime(value) : '—';
 const time = (value) => value ? String(value).slice(0, 5) : '—';
 
 function Stat({ title, value, note, icon: Icon, link, tone = 'blue' }) {
@@ -214,7 +215,6 @@ function Panel({ title, link, children }) {
 
 function OwnerDashboard({ staffSession = null, overviewOnly = false, features = [] }) {
   const navigate = useNavigate();
-  const [showFloorOperations, setShowFloorOperations] = useState(false);
   const [showWaiterTracking, setShowWaiterTracking] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -394,7 +394,7 @@ function OwnerDashboard({ staffSession = null, overviewOnly = false, features = 
               <div><span>Sales minus expenses*</span><strong>{currency(expenses.after_expenses)}</strong></div>
             </>}
           </div>
-          {expenses && <p className="od-note">*Not accounting profit; excludes salaries, taxes and other costs.</p>}
+          {expenses && <p className="od-note">*Sales minus today's expenses. Salaries and GST collected are on Accounts.</p>}
         </Panel>
       </div>}
 
@@ -450,7 +450,7 @@ function OwnerDashboard({ staffSession = null, overviewOnly = false, features = 
         </Panel>}
       </div>}
 
-      {!overviewOnly && feature('order') && <DashboardAccordion title="Floor & Table Operations" subtitle="Select a floor and table to place or manage orders" expanded={showFloorOperations} onToggle={() => setShowFloorOperations(value => !value)}>
+      {!overviewOnly && feature('order') && <DashboardAccordion title="Floor & Table Operations" subtitle="Select a floor and table to place or manage orders" expanded={true}>
         <StaffTableDashboard adminMode onOrders={(orderId) => navigate('/Order', { state: { focusedOrderId: orderId } })} />
       </DashboardAccordion>}
 
@@ -475,12 +475,12 @@ function OwnerDashboard({ staffSession = null, overviewOnly = false, features = 
  * Owner retains the existing OwnerDashboard rendering and accordion behavior.
  */
 export default function Dashboard({ mode = 'admin', session = null, allowed = [], features = [], onOrders }) {
-  const [expandedSections, setExpandedSections] = useState({ tables: true, revenue: false, tracking: false });
+  const [expandedSections, setExpandedSections] = useState({ revenue: false, tracking: false });
   const toggleSection = key => setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
   if (mode !== 'staff') return <OwnerDashboard />;
   const canOrders = features.includes('order') && (allowed.includes('orders') || allowed.includes('kitchen'));
   return <div className="spDashboardSections">
-    {features.includes('order') && (canOrders || allowed.includes('tables')) && <DashboardAccordion title="Floor & Table Operations" subtitle="Select a floor and table to place or manage orders" expanded={expandedSections.tables} onToggle={() => toggleSection('tables')}>
+    {features.includes('order') && (canOrders || allowed.includes('tables')) && <DashboardAccordion title="Floor & Table Operations" subtitle="Select a floor and table to place or manage orders" expanded={true}>
       <StaffTableDashboard session={session} canManageKitchen={canOrders} canEditOrders={canOrders} onOrders={onOrders} />
     </DashboardAccordion>}
     {features.includes('order') && allowed.includes('dashboard_revenue') && <DashboardAccordion title="Revenue & Business Overview" subtitle="Today's revenue, orders and restaurant performance" expanded={expandedSections.revenue} onToggle={() => toggleSection('revenue')}>

@@ -1,39 +1,38 @@
-
 /* Create By Rohan kansari - 26/4/23 */
 
-.otpContainer{
- max-height: 98vh;
- overflow: hidden;
- position: fixed;
+.otpContainer {
+    max-height: 98vh;
+    overflow: hidden;
+    position: fixed;
 }
 
-.backButton{
+.backButton {
     font-size: 45px;
     margin-left: 10px;
     margin-top: 3vh;
 }
 
-.bgImgBox{
+.bgImgBox {
     width: 100%;
     height: 30vh;
     /* background-color: black; */
     display: flex;
 }
 
-.verificationImg{
+.verificationImg {
     height: 100%;
     margin: 0 auto;
 }
 
-.formContainer{
-    height:55vh;
+.formContainer {
+    height: 55vh;
     width: 100vw;
     border-top-right-radius: 20px;
     padding: 20px 0;
-    border-top-left-radius:20px ;
+    border-top-left-radius: 20px;
 }
 
-.formTitle{
+.formTitle {
     text-align: center;
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-medium);
@@ -41,7 +40,7 @@
     letter-spacing: 1.8px;
 }
 
-.reasonText{
+.reasonText {
     text-align: center;
     font-size: var(--font-size-xs);
     padding: 0 5%;
@@ -49,7 +48,7 @@
 }
 
 /* Modified by ROhan kansari - 11/5/23 */
-.inputBox{
+.inputBox {
     /* Modified And added code by Pratap sahu on 19-10-2023 To make OTP page responsive */
     /* margin: 0 auto;
     margin-top: 15%;
@@ -63,47 +62,53 @@
     padding-top: 2%;
     padding-bottom: 2%;
 }
-.newDiv{
+
+.newDiv {
     display: flex !important;
     height: 80px;
     max-height: 100px;
     min-height: 100px;
 }
+
 @media (max-width: 768px) {
-.otpContainer {
-    flex-direction: column;
-    margin-top: 10%;
-}
-.inputBox {
-    margin-bottom: 5px;
-    align-items: center;
-/* Modified by pratap sahu on 26-10-2023 */    
-    margin-top: 10%;
-    width: 100%;
-    /* End of code by pratap sahu on 26-10-2023 */ 
-  }
-  .newDiv{
-    display: flex !important;
-    height: 80px;
-    max-height: 100px;
-    min-height: 100px;
-}
+    .otpContainer {
+        flex-direction: column;
+        margin-top: 10%;
+    }
+
+    .inputBox {
+        margin-bottom: 5px;
+        align-items: center;
+        /* Modified by pratap sahu on 26-10-2023 */
+        margin-top: 10%;
+        width: 100%;
+        /* End of code by pratap sahu on 26-10-2023 */
+    }
+
+    .newDiv {
+        display: flex !important;
+        height: 80px;
+        max-height: 100px;
+        min-height: 100px;
+    }
 }
 
 @media (max-width: 360px) {
-.otpContainer {
-    margin-top: 10%;
-}
-.inputBox {
-    margin-bottom: 15px;
-    margin-right: 2%;
-    align-items: center;
-    padding-left: 2%;
-    padding-right:2%;
-    padding-top: 2%;
-    padding-bottom: 2%;
+    .otpContainer {
+        margin-top: 10%;
     }
-    .newDiv{
+
+    .inputBox {
+        margin-bottom: 15px;
+        margin-right: 2%;
+        align-items: center;
+        padding-left: 2%;
+        padding-right: 2%;
+        padding-top: 2%;
+        padding-bottom: 2%;
+    }
+
+    .newDiv {
         display: flex !important;
         height: 80px;
         max-height: 100px;
@@ -118,6 +123,7 @@
         /* width: 100%; */
         /* align-items: center; */
     }
+
     .inputBox {
         margin-top: 10%;
         margin-bottom: 10px;
@@ -127,17 +133,18 @@
         padding-right: 2%;
         padding-top: 1%;
         width: 100px;
-        }
     }
+}
+
 /* End of code by Pratap sahu on 19-10-2023 */
-.resendBtn{
+.resendBtn {
     width: 90%;
     margin: 0 5%;
     margin-top: 5%;
 
 }
 
-.submitBtn{
+.submitBtn {
     width: 40%;
     height: 40px;
     margin: 5% 30%;
@@ -149,6 +156,49 @@
     border: 1px solid grey;
 }
 
-.spin{
+.spin {
     margin: 0 48%;
+}
+
+/* Center all six OTP inputs, including on narrow screens. */
+.newDiv {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
+    align-items: center;
+    padding: 0 12px;
+}
+
+.newDiv .inputBox {
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 340px;
+    overflow: visible !important;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 2px 4px;
+    gap: clamp(6px, 3vw, 18px);
+}
+
+.newDiv .inputBox input {
+    flex: 0 1 38px;
+    height: 36px !important;
+    border: 1px solid #999 !important;
+    border-radius: 2px !important;
+    background: #fff;
+    padding: 0;
+    appearance: none;
+    width: 38px !important;
+    min-width: 0;
+    max-width: 38px;
+    margin: 0 !important;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.newDiv .inputBox input:focus {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }

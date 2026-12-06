@@ -27,6 +27,12 @@ def items_with_ratings(queryset):
     return queryset.annotate(average_rating_value=Avg("orderitem__rating"))
 
 
+def items_staff_gate(request):
+    """Owner, or a staff login whose job includes Items. The plan still applies."""
+    from tenant_app.views.workforce import require_staff_permission
+    return require_staff_permission(request, 'items')
+
+
 
 class MenuAPIView(APIView):
     def get(self,request,tenant):
@@ -319,6 +325,17 @@ class OfferItemsAPIView(APIView):
 
 class getAllMenusAPI(APIView):
     def get(self,request,tenant):
+        from admin_app.authentication import ROLE_OWNER
+        from tenant_app.views.workforce import logged_employee, staff_permissions
+
+        staff = getattr(request, 'staff', None)
+        if staff is None:
+            return Response({'error': 'Orders permission required.'}, status=status.HTTP_403_FORBIDDEN)
+        if staff.role != ROLE_OWNER:
+            employee = logged_employee(request)
+            allowed = staff_permissions(employee, request) if employee else []
+            if not any(key in allowed for key in ('orders', 'kitchen', 'items')):
+                return Response({'error': 'Orders permission required.'}, status=status.HTTP_403_FORBIDDEN)
         menuList=Menu.objects.all().order_by('name')
         menuData = MenuListSerializer(menuList, many =True)
         categoryList=Category.objects.select_related('menu').order_by('name')
@@ -376,6 +393,15 @@ class MenuAPI(APIView):
             "menuListCount": total,
         })
 
+def _name_required(request):
+    """A new menu, category, or dish needs a name. An update may omit it."""
+    if request.data.get('id'):
+        return None
+    if str(request.data.get('name') or '').strip():
+        return None
+    return Response({'error': 'Enter a name.'}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class MenuDetailsAPI(APIView):
     logger=logging.getLogger("custom_logger")
     def get(self,request,tenant,menuId):
@@ -396,6 +422,9 @@ class MenuDetailsAPI(APIView):
     # Added by - Ashish Dewangan on 16-06-2023
     # Reason - To save menu details
     def post(self,request,tenant):
+        missing = _name_required(request)
+        if missing is not None:
+            return missing
         if "id" in request.data :
             obj = Menu.objects.get(id=request.data["id"])
             menuListSerializer = MenuListSerializer(obj, data=request.data,partial=True)
@@ -452,6 +481,9 @@ class CategoryDetailsAPI(APIView):
     # Added by - Yuvraj Sahu on 17-06-2023
     # Reason - To save category details
     def post(self,request,tenant):
+        missing = _name_required(request)
+        if missing is not None:
+            return missing
         if "id" in request.data :
             obj = Category.objects.get(id=request.data["id"])
             categorySaveSerializer = CategorySaveSerializer(obj, data=request.data,partial=True)
@@ -478,6 +510,9 @@ class ItemAPI(APIView):
     # Added by Yuvraj Sahu on 23-06-2023
     # Reason - To get count of item
     def get(self,request,tenant):
+         denied = items_staff_gate(request)
+         if denied is not None:
+             return denied
          itemCount=items_with_ratings(Item.objects.select_related('category__menu')).count() 
          return Response({
             "msg":"success",
@@ -489,6 +524,9 @@ class ItemAPI(APIView):
     # Added by - Yuvraj Sahu on 23-06-2023
     # Reason - To get list of item using backend pagination.
     def post(self, request, tenant):
+        denied = items_staff_gate(request)
+        if denied is not None:
+            return denied
         rows, total = list_page(
             items_with_ratings(Item.objects.select_related('category__menu')), request.data,
             ('name', 'category__name', 'price_full', 'price_half'),
@@ -504,6 +542,9 @@ class ItemAPI(APIView):
 class ItemDetailsAPI(APIView):
     logger=logging.getLogger("custom_logger")
     def get(self,request,tenant, itemId):
+        denied = items_staff_gate(request)
+        if denied is not None:
+            return denied
         self.logger.info(request.data)
         if itemId:
             item=Item.objects.get(id=itemId)
@@ -520,6 +561,12 @@ class ItemDetailsAPI(APIView):
     # Added by - Yuvraj Sahu on 23-06-2023
     # Reason - To save item details
     def post(self,request,tenant):
+        denied = items_staff_gate(request)
+        if denied is not None:
+            return denied
+        missing = _name_required(request)
+        if missing is not None:
+            return missing
         if "id" in request.data :
             obj = Item.objects.get(id=request.data["id"])
             itemSaveSerializer = ItemSaveSerializer(obj, data=request.data,partial=True)

@@ -7,7 +7,7 @@ from admin_app.authentication import ROLE_OWNER
 from ..models import StaffAnnouncement
 from ..services.sse_bus import publish_tenant_event
 from ..services.ws_ticket import issue_ws_ticket
-from .workforce import logged_employee, staff_permissions
+from .workforce import announcement_audiences, logged_employee, staff_permissions
 
 logger = logging.getLogger(__name__)
 AUDIENCES = ('all', 'waiters', 'kitchen', 'managers')
@@ -34,15 +34,9 @@ def access(request):
     if not employee:
         return None, False, []
     permissions = staff_permissions(employee, request)
-    role = employee.role.lower()
-    audiences = ['all']
-    if 'waiter' in role or 'server' in role:
-        audiences.append('waiters')
-    if 'kitchen' in role or 'chef' in role or 'cook' in role or 'kitchen' in permissions:
-        audiences.append('kitchen')
-    if 'manager' in role:
-        audiences.append('managers')
-    return employee.name, False, audiences
+    can_manage = bool(employee.can_send_announcements)
+    audiences = list(AUDIENCES) if can_manage else announcement_audiences(employee.role, permissions)
+    return employee.name, can_manage, audiences
 
 
 def invalidate():
@@ -71,7 +65,7 @@ class StaffAnnouncementAPI(APIView):
     def post(self, request, tenant=None, pk=None):
         sender, can_manage, _ = access(request)
         if not can_manage:
-            return Response({'error': 'Restaurant Admin access required.'}, status=403)
+            return Response({'error': 'Announcement permission required.'}, status=403)
         if pk is not None:
             return Response({'error': 'Use the announcement list.'}, status=405)
         serializer = AnnouncementSerializer(data=request.data)
@@ -84,7 +78,7 @@ class StaffAnnouncementAPI(APIView):
     def patch(self, request, pk=None, tenant=None):
         sender, can_manage, _ = access(request)
         if not can_manage:
-            return Response({'error': 'Restaurant Admin access required.'}, status=403)
+            return Response({'error': 'Announcement permission required.'}, status=403)
         with transaction.atomic():
             obj = StaffAnnouncement.objects.select_for_update().filter(pk=pk).first()
             if obj is None:
@@ -98,7 +92,7 @@ class StaffAnnouncementAPI(APIView):
     def delete(self, request, pk=None, tenant=None):
         _, can_manage, _ = access(request)
         if not can_manage:
-            return Response({'error': 'Restaurant Admin access required.'}, status=403)
+            return Response({'error': 'Announcement permission required.'}, status=403)
         with transaction.atomic():
             deleted, _ = StaffAnnouncement.objects.filter(pk=pk).delete()
             if not deleted:

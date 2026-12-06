@@ -150,6 +150,7 @@ from tenant_app.models import (
 )
 
 from tenant_app.views.workforce import (
+    has_special_access,
     owner,
     logged_employee,
     staff_permissions,
@@ -283,9 +284,9 @@ class ManualPaymentVerificationAPI(APIView):
 
     def get(self, request):
         if request.query_params.get("activity") == "1":
-            if not (authorized(request, "orders") or authorized(request, "billing")):
+            if not (authorized(request, "orders") or authorized(request, "billing") or authorized(request, "payments")):
                 return reject("Orders permission required", 403)
-        elif not authorized(request, "billing"):
+        elif not (authorized(request, "billing") or authorized(request, "payments")):
             return reject("Billing permission required", 403)
 
         # Existing endpoint: batch activity for the Orders list.
@@ -391,8 +392,8 @@ class ManualPaymentVerificationAPI(APIView):
             from tenant_app.views.workforce import staff_plan_features
             from tenant_app.services.notification_service import _save_event, _publish_after_commit
             from tenant_app.models import Setting
-            if not owner(request) or 'order' not in staff_plan_features(request):
-                return reject("Restaurant admin permission required", 403)
+            if not has_special_access(request, 'can_adjust_complaints') or 'order' not in staff_plan_features(request):
+                return reject("Complaint adjustment permission required", 403)
             order_id, item_id = request.data.get('order_id'), request.data.get('item_id')
             if not str(order_id).isdigit() or not str(item_id).isdigit():
                 return reject("Invalid order or item")
@@ -481,7 +482,7 @@ class ManualPaymentVerificationAPI(APIView):
         if request.data.get("action") == "staff_received":
             # Waiter-collected payment uses the same verification record as
             # customer-submitted claims; no separate payment state is created.
-            if not (authorized(request, "orders") or authorized(request, "billing")):
+            if not (authorized(request, "orders") or authorized(request, "billing") or authorized(request, "payments")):
                 return reject("Orders or billing permission required", 403)
             try:
                 order_id = int(request.data.get("order_id"))
@@ -565,8 +566,8 @@ class ManualPaymentVerificationAPI(APIView):
             from tenant_app.services.invoice_share_service import schedule_paid_invoice_notification
             schedule_paid_invoice_notification(request, order.pk)
             return Response({"status": "updated", "payment_status": "Completed", "verification_state": "verified"})
-        if not authorized(request, "billing"):
-            return reject("Billing permission required", 403)
+        if not has_special_access(request, 'can_verify_payments'):
+            return reject("Guest payment verification permission required", 403)
 
         try:
             order_id = int(

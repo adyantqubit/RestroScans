@@ -93,15 +93,9 @@
 .img{
     width: 70px;
     height: 70px;
-    min-width: 100%;
-    /* Added by Om Shrivastava on 19-05-23 
-    Reason : Fix the issue, overlap the ribbon above the image*/
-    position: relative;
-    right: 2px;
-    left: 12px;
-    margin: 0 0 0 auto;
+    min-width: 70px;
+    object-fit: cover;
     border-radius: 8px;
-    /* End of addition on 19-05-23 by Om shrivastava on 19-05-23*/
 }
 
 .type_img{

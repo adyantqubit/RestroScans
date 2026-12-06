@@ -45,7 +45,7 @@ const tenantName = () => {
   return window.location.hostname.split(".")[0];
 };
 
-const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffMode = false, complaintRequest = null }) => {
+const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffMode = false, canAdjustComplaints = false, complaintRequest = null }) => {
   const [notesItemId, setNotesItemId] = useState(null);
   const [adjustmentBusy, setAdjustmentBusy] = useState(false);
   const [adjustmentDrafts, setAdjustmentDrafts] = useState({});
@@ -321,7 +321,7 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
     };
     return <section style={{ padding: "8px 0" }}>
       <p>Original amount: ₹{original.toFixed(2)} | Adjustment: ₹{saved.toFixed(2)} | Payable: ₹{Number(line.price || 0).toFixed(2)}</p>
-      {!staffMode && orderDetailsObj?.payment_status === "Pending" && orderDetailsObj?.order_status === "Served" && <>
+      {(!staffMode || canAdjustComplaints) && orderDetailsObj?.payment_status === "Pending" && orderDetailsObj?.order_status === "Served" && <>
         <select aria-label="Complaint adjustment" value={draft.mode} onChange={e => change({ mode: e.target.value })}>
           <option value="none">No Adjustment</option><option value="full">Full Adjustment</option><option value="partial">Partial Adjustment</option>
         </select>

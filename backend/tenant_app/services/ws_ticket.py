@@ -27,14 +27,23 @@ def issue_ws_ticket(schema, order_id=None):
     return ticket.decode('utf-8') if isinstance(ticket, bytes) else ticket
 
 
-def read_ws_ticket(ticket, schema):
-    """The order number the ticket is limited to ('' means the whole restaurant), or None if it is not valid."""
+def decode_ws_ticket(ticket):
+    """Signed ticket payload, or None. ``order_id`` is '' for the whole restaurant."""
     if not ticket:
         return None
     try:
         payload = jwt.decode(ticket, settings.SECRET_KEY, algorithms=['HS256'])
     except Exception:
         return None
-    if payload.get('purpose') != PURPOSE or payload.get('tenant') != schema:
+    if payload.get('purpose') != PURPOSE or not payload.get('tenant') or payload.get('tenant') == 'public':
+        return None
+    payload['order_id'] = payload.get('order_id') or ''
+    return payload
+
+
+def read_ws_ticket(ticket, schema):
+    """The order number the ticket is limited to ('' means the whole restaurant), or None if it is not valid."""
+    payload = decode_ws_ticket(ticket)
+    if payload is None or payload.get('tenant') != schema:
         return None
     return payload.get('order_id') or ''

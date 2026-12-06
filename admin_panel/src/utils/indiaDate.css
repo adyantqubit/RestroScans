@@ -1,0 +1,32 @@
+.inDate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.inDate > input[type="text"] {
+  width: 100%;
+  padding-right: 36px;
+}
+
+.inDateNative {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inDateButton {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}

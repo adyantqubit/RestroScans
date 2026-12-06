@@ -1,5 +1,6 @@
 """ASGI entry. HTTP stays on Django. WebSockets are added when Channels is installed."""
 
+import logging
 import os
 
 from django.core.asgi import get_asgi_application
@@ -17,6 +18,7 @@ try:
         'websocket': URLRouter(websocket_urlpatterns),
     })
 except Exception:
+    logging.getLogger('custom_logger').exception('WebSocket routing is unavailable')
     application = django_asgi
 
 # Serve SSE outside Django's synchronous StreamingHttpResponse so it never

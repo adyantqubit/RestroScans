@@ -22,18 +22,25 @@ def resolve_invoice_token(token):
     return Order.objects.select_related('customer_id').get(pk=data['order'], payment_status__in=('Paid', 'Completed'))
 
 
+def invoice_base_url(request):
+    """This restaurant's public origin, or blank when the host belongs to someone else."""
+    tenant = getattr(request, 'tenant', None)
+    domain = str(getattr(tenant, 'domain_url', '') or '').split(':')[0].lower()
+    configured = (getattr(settings, 'PUBLIC_INVOICE_BASE_URL', '') or '').strip().rstrip('/')
+    base = configured or request.build_absolute_uri('/').rstrip('/')
+    from urllib.parse import urlsplit
+    host = (urlsplit(base).hostname or '').lower()
+    if host in ('localhost', '127.0.0.1') or (domain and host == domain):
+        return base
+    logger.warning('Invoice WhatsApp skipped: public invoice base URL is not this restaurant')
+    return ''
+
+
 def schedule_paid_invoice_notification(request, order_pk):
     """Call inside the successful payment transaction, exactly once per transition."""
     schema = connection.schema_name
-    base = (getattr(settings, 'PUBLIC_INVOICE_BASE_URL', '') or '').strip().rstrip('/')
+    base = invoice_base_url(request)
     if not base:
-        base = request.build_absolute_uri('/').rstrip('/')
-    # In production PUBLIC_INVOICE_BASE_URL must be a tenant-specific public API origin.
-    # Never substitute a different tenant's host.
-    from urllib.parse import urlsplit
-    host = urlsplit(base).hostname or ''
-    if host not in ('localhost', '127.0.0.1') and not (host == schema + '.' + settings.BASE_DOMAIN):
-        logger.warning('Invoice WhatsApp skipped: public invoice base URL is not tenant-specific')
         return
     link = f'{base}/api/v1/invoice/share/{invoice_token(order_pk, schema)}/'
 

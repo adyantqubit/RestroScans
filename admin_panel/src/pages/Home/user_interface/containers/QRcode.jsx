@@ -42,13 +42,13 @@ const QRcode = () => {
     a.document.write('<div style="display:flex;flex-direction:column;align-items:center;width:50vw;" >');
     a.document.write("<h1>" + topContents + "</h1>");
     a.document.write("<img style='width: 330px;height:330px;margin-top:-20px; margin-bottom:-20px;' src=" + qrImage + ">");
-    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>restroscans.com , Scan to see the menu</div></div>");
+    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>" + baseDomain + " , Scan to see the menu</div></div>");
     a.document.write('</div>');
 
     a.document.write('<div style="display:flex;flex-direction:column;align-items:center;width:50vw;" >');
     a.document.write("<h1>" + topContents + "</h1>");
     a.document.write("<img style='width: 330px;height:330px;margin-top:-20px; margin-bottom:-20px;' src=" + qrImage + ">");
-    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>restroscans.com , Scan to see the menu</div></div>");
+    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>" + baseDomain + " , Scan to see the menu</div></div>");
     a.document.write('</div>');
     a.document.write('</div>');
 
@@ -56,13 +56,13 @@ const QRcode = () => {
     a.document.write('<div style="display:flex;flex-direction:column;align-items:center;width:50vw;" >');
     a.document.write("<h1>" + topContents + "</h1>");
     a.document.write("<img style='width: 330px;height:330px;margin-top:-20px; margin-bottom:-20px;' src=" + qrImage + ">");
-    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>restroscans.com , Scan to see the menu</div></div>");
+    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>" + baseDomain + " , Scan to see the menu</div></div>");
     a.document.write('</div>');
 
     a.document.write('<div style="display:flex;flex-direction:column;align-items:center;width:50vw;" >');
     a.document.write("<h1>" + topContents + "</h1>");
     a.document.write("<img style='width: 330px;height:330px;margin-top:-20px; margin-bottom:-20px;' src=" + qrImage + ">");
-    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>restroscans.com , Scan to see the menu</div></div>");
+    a.document.write("<div style='display:'flex';flex-direction:column;align-items:center;justify-content:center;'><div style='padding-top:17px;font-size:13px;text-align:center'>Adyant Softtech Pvt Ltd Raipur</div><div>" + baseDomain + " , Scan to see the menu</div></div>");
     a.document.write('</div>');
     a.document.write('</div>');
 

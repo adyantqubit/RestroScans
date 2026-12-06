@@ -70,6 +70,7 @@ const order = (id, order_status, payment_status, extra = {}) => ({
 const dashboard = () => ({
   todays_newly_placed_orders: [order(1, 'Placed', 'Pending'), order(2, 'Placed', 'Pending')],
   todays_pending_orders: [order(3, 'Confirm', 'Pending'), order(4, 'Confirm', 'Pending')],
+  todays_cooked_orders: [order(10, 'Cooked', 'Pending')],
   todays_served_orders: [order(5, 'Served', 'Pending'), order(6, 'Served', 'Pending')],
   todays_paid_orders: [order(7, 'Served', 'Paid')],
   todays_completed_orders: [order(8, 'Served', 'Completed')],
@@ -168,7 +169,7 @@ afterEach(() => {
 });
 
 describe('first render', () => {
-  ['Newly_placed', 'Pending', 'Served', 'Paid', 'Completed', 'Cancelled'].forEach((tab) => {
+  ['Newly_placed', 'Pending', 'Cooked', 'Served', 'Paid', 'Cancelled'].forEach((tab) => {
     test(`on the ${tab} tab`, async () => {
       await mount({ tab });
       expect(snap(tab)).toMatchSnapshot();
@@ -202,7 +203,7 @@ describe('tabs', () => {
   test('switching through every tab', async () => {
     await mount();
     const trail = [];
-    for (const id of ['pending_order', 'served_order', 'paid_order', 'completed', 'cancelled', 'newly_placed']) {
+    for (const id of ['pending_order', 'cooked_order', 'served_order', 'paid_order', 'cancelled', 'newly_placed']) {
       await click(tabLabel(id));
       trail.push(snap(`tab ${id}`));
     }
@@ -279,7 +280,7 @@ describe('bulk updates', () => {
   test('which buttons are on for each tab with something ticked', async () => {
     await mount();
     const trail = [];
-    for (const id of ['newly_placed', 'pending_order', 'served_order', 'paid_order']) {
+    for (const id of ['newly_placed', 'pending_order', 'cooked_order', 'served_order', 'paid_order']) {
       await click(tabLabel(id));
       await tick(parentBox(), true);
       trail.push(snap(`ticked all on ${id}`));
@@ -299,29 +300,46 @@ describe('bulk updates', () => {
     expect(snap('confirmed')).toMatchSnapshot();
   });
 
-  test('serve the confirmed orders and show the result on the served tab', async () => {
+  test('cook the confirmed orders and keep them on the cooked tab', async () => {
     await mount();
     await click(tabLabel('pending_order'));
     await tick(parentBox(), true);
-    mockBulkResult = successResult();
-    await click(tabLabel('served_order'));
-    await tick(parentBox(), true);
-    await click(bulkButton('Served'));
-    expect(snap('served')).toMatchSnapshot();
+    mockBulkResult = {
+      ...successResult(),
+      todays_pending_orders: [],
+      todays_cooked_orders: [order(3, 'Cooked', 'Pending'), order(4, 'Cooked', 'Pending')],
+    };
+    await click(bulkButton('Cooked'));
+    const shot = snap('cooked');
+    expect(shot.tab).toBe('Cooked');
+    expect(shot.rows).toEqual(['ORD-003', 'ORD-004']);
+    expect(shot).toMatchSnapshot();
   });
 
-  test('complete and set pending payment for served orders', async () => {
-    await mount();
-    const trail = [];
+  test('tapping Cooked on one order keeps that table on the floor', async () => {
+    await mount({ tab: 'Pending' });
+    mockBulkResult = {
+      ...successResult(),
+      todays_pending_orders: [order(4, 'Confirm', 'Pending')],
+      todays_cooked_orders: [order(3, 'Cooked', 'Pending'), order(10, 'Cooked', 'Pending')],
+    };
+    const rowButton = Array.from(document.querySelectorAll('button.desk-action')).find((b) => b.textContent === 'Cooked');
+    await click(rowButton);
+    const shot = snap('still on the floor');
+    expect(shot.tab).toBe('Cooked');
+    expect(shot.rows).toContain('ORD-003');
+    expect(shot).toMatchSnapshot();
+  });
+
+  test('serve the cooked orders and keep them on the served tab', async () => {
+    await mount({ tab: 'Cooked' });
+    await tick(parentBox(), true);
     mockBulkResult = successResult();
-    await click(tabLabel('served_order'));
-    await tick(rowBoxes()[0], true);
-    await click(bulkButton('Completed'));
-    trail.push(snap('completed'));
-    await tick(rowBoxes()[0], true);
-    await click(bulkButton('Pending'));
-    trail.push(snap('pending'));
-    expect(trail).toMatchSnapshot();
+    await click(bulkButton('Served'));
+    const shot = snap('served');
+    expect(shot.tab).toBe('Served');
+    expect(shot.rows).toEqual(['ORD-005', 'ORD-006']);
+    expect(shot).toMatchSnapshot();
   });
 
   test('cancel orders', async () => {
@@ -337,6 +355,7 @@ describe('bulk updates', () => {
     await tick(rowBoxes()[1], true);
     await click(bulkButton('Order cancel'));
     mockBulkResult = { success: false };
+    await click(tabLabel('newly_placed'));
     await tick(rowBoxes()[0], true);
     await click(bulkButton('Order cancel'));
     expect(snap('refused')).toMatchSnapshot();
