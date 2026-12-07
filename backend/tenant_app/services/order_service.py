@@ -1,5 +1,6 @@
 """Order creation from the customer / staff cart."""
 
+import re
 import zlib
 
 from django.db import connection
@@ -139,16 +140,121 @@ def orderItemsCreation(request, order_obj):
     return {'orderItemSerializer': created}
 
 
-def validateTable(table_number):
-    """A table is free when it has no open (not cancelled, not completed) order today."""
-    from django.utils import timezone
+def table_location_label(name, floor_name):
+    return '%s · %s' % (floor_name, name) if floor_name else 'Direct · %s' % name
 
-    today = timezone.localdate()
-    return not Order.objects.filter(
-        date__date__gte=today,
-        payment_status__in=('Pending', 'Paid'),
-        table_number=table_number,
-    ).exclude(order_status='Cancelled').exists()
+
+def _compact(value):
+    return re.sub(r'[^a-z0-9]', '', str(value or '').lower())
+
+
+def _floor_key(floor_name):
+    compact = _compact(floor_name)
+    if not compact or compact in ('ground', 'groundfloor', 'gf', 'gfloor'):
+        return 'ground'
+    for word, key in (
+        ('first', 'first'), ('1st', 'first'),
+        ('second', 'second'), ('2nd', 'second'),
+        ('third', 'third'), ('3rd', 'third'),
+        ('fourth', 'fourth'), ('4th', 'fourth'),
+    ):
+        if word in compact:
+            return key
+    return compact
+
+
+def _split_floor_and_table(text):
+    plain = re.fullmatch(r'(?:t|table\s*)?([1-9]\d*)', text.strip(), re.I)
+    if plain:
+        return None, plain.group(1)
+    match = re.search(r'(?:t|table\s*)?([1-9]\d*)\s*$', text.strip(), re.I)
+    if not match:
+        return None, None
+    head = text[:match.start()].strip(' ·-')
+    return (_floor_key(head) if head else None), match.group(1)
+
+
+def _ambiguous_table_message(rows):
+    sample = ', '.join(
+        table_location_label(row.name, getattr(row, 'floor_name', '') or '') for row in rows[:4]
+    )
+    return 'That table is on more than one floor. Use the full location, for example %s.' % sample
+
+
+def pick_table(raw, rows):
+    """Match a typed table to one active row.
+
+    ``rows`` are objects with ``name`` and ``floor_name`` (blank when the table has no floor).
+    A counter or takeaway label that matches nothing returns ``(None, None)``.
+    """
+    text = str(raw or '').strip()
+    if not text:
+        return None, 'Enter a table number.'
+    active = [row for row in rows if getattr(row, 'is_active', True)]
+
+    def label(row):
+        return table_location_label(row.name, getattr(row, 'floor_name', '') or '')
+
+    by_label = [row for row in active if label(row).lower() == text.lower()]
+    if len(by_label) == 1:
+        return by_label[0], None
+    by_name = [row for row in active if str(row.name).lower() == text.lower()]
+    if len(by_name) == 1:
+        return by_name[0], None
+    if len(by_name) > 1:
+        return None, _ambiguous_table_message(by_name)
+
+    floor_hint, number = _split_floor_and_table(text)
+    if number:
+        expected = {number, 't%s' % number, 'table%s' % number}
+        hits = [row for row in active if _compact(row.name) in expected]
+        if floor_hint:
+            hits = [
+                row for row in hits
+                if _floor_key(getattr(row, 'floor_name', '')) == floor_hint
+            ]
+        if len(hits) == 1:
+            return hits[0], None
+        if len(hits) > 1:
+            return None, _ambiguous_table_message(hits)
+        if floor_hint:
+            return None, 'This table was not found. Include the floor, for example Ground Floor · T1.'
+    return None, None
+
+
+def resolve_dining_table(raw):
+    """Load active tables and match ``raw``. ``(None, None)`` means it is not a dining table."""
+    from ..models import DiningTable
+
+    rows = []
+    for row in DiningTable.objects.select_related('floor').filter(is_active=True):
+        if row.floor_id and not row.floor.is_active:
+            continue
+        row.floor_name = row.floor.name if row.floor_id else ''
+        rows.append(row)
+    return pick_table(raw, rows)
+
+
+def table_has_open_order(row):
+    """True while this table still has an order that is not paid or cancelled."""
+    from django.db.models import Q
+
+    label = table_location_label(row.name, row.floor.name if getattr(row, 'floor_id', None) else getattr(row, 'floor_name', ''))
+    return Order.objects.filter(
+        Q(dining_table_id=row.pk) | Q(table_number__iexact=label)
+    ).exclude(order_status__in=('Completed', 'Cancelled', 'Delivered')).exclude(
+        payment_status__in=('Completed', 'Paid')
+    ).exists()
+
+
+def validateTable(table_number):
+    """A real dining table is free when it has no open order. Unknown labels are not exclusive."""
+    row, error = resolve_dining_table(table_number)
+    if error or row is None:
+        return error is None
+    if getattr(row, 'staff_status', 'available') in ('unavailable', 'reserved'):
+        return False
+    return not table_has_open_order(row)
 
 
 def responseDataCreation(order, orderItems, cutomer, setting):

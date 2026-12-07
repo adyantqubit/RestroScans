@@ -1,10 +1,10 @@
 import httpClient from "../../../http/http_client";
-import { quiet, readBody } from "../../../http/responses";
+import { errorBody, quiet, readBody } from "../../../http/responses";
 
 const json = { headers: { "Content-Type": "application/json" } };
 
 export function updateOrdersApi(tenantId, cartData) {
-  return httpClient.put("/update-orders/", cartData, json).then(readBody).catch(quiet);
+  return httpClient.put("/update-orders/", cartData, json).then(readBody).catch(errorBody);
 }
 
 export function postUpdateOrderItems(tenantId, updateOrderItems) {
@@ -12,5 +12,5 @@ export function postUpdateOrderItems(tenantId, updateOrderItems) {
 }
 
 export function deleteOrderItems(tenantId, deleteOrderItem) {
-  return httpClient.put("/delete_order_items/", deleteOrderItem, json).then(readBody).catch(quiet);
+  return httpClient.put("/delete_order_items/", deleteOrderItem, json).then(readBody).catch(errorBody);
 }

@@ -1159,6 +1159,7 @@ export default function Workforce() {
                             <label>
                                 <span className="workforceLabelText">Reason <span className="workforceRequired" aria-hidden="true">*</span></span>
                                 <input
+                                    required
                                     value={leave.reason}
                                     onChange={e => setLeave({
                                         ...leave,
@@ -1214,7 +1215,7 @@ export default function Workforce() {
                                 }}
                             >
                                 <option value="">All Types</option>
-                                {['Paid', 'Unpaid', 'Medical'].map(v => (
+                                {['Paid', 'Casual', 'Sick', 'Medical', 'Unpaid'].map(v => (
                                     <option key={v}>{v}</option>
                                 ))}
                             </select>

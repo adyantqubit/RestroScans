@@ -48,6 +48,10 @@ def tidy_rows(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
+    # Rows are rewritten, then the same tables are altered. PostgreSQL rejects
+    # that ALTER while the earlier writes still have deferred trigger events.
+    atomic = False
+
     dependencies = [
         ('admin_app', '0006_plan_catalog'),
     ]

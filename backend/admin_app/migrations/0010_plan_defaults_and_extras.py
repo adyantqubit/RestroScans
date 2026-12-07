@@ -16,6 +16,7 @@ def keep_only_extras(apps, schema_editor):
         plan = (tenant.Subscribe_plan or '').strip().lower()
         if plan not in catalog.PLAN_DEFAULTS:
             plan = 'starter'
+            Tenant.objects.filter(pk=tenant.pk).update(Subscribe_plan=plan)
         if row.feature in catalog.KNOWN_CODES and row.feature not in catalog.PLAN_DEFAULTS[plan]:
             TenantExtraFeature.objects.get_or_create(tenant_id=tenant.id, feature=row.feature)
     PlanFeature.objects.all().delete()
@@ -31,6 +32,9 @@ def seed_plan_defaults(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+
+    # Existing rows are rewritten, then the same tables are altered.
+    atomic = False
 
     dependencies = [
         ('admin_app', '0009_tenant_plan_features'),

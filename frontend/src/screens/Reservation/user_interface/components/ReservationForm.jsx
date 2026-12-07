@@ -62,6 +62,9 @@ export default function ReservationForm({ isModalOpenn, handleCancell }) {
             form.resetFields();
             setOccasionChoice("");
             setCustomOccasion("");
+        } else {
+            const reason = response && (response.message || response.error);
+            message.error(typeof reason === 'string' ? reason : "The reservation could not be saved. Please check the details and try again.");
         }
     };
 

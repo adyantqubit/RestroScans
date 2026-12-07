@@ -250,9 +250,10 @@ export default function CustomerDetailsForm({ isPopupOpen, setPopupVisiblity }) 
       formdata.dining_table = qrTable.id;
     }
     const response = qrTable ? { message: 'QR table verified' } : await checkTableNumberApi(formdata.table_number ? formdata.table_number : '', tenantName);
-    if (response.error) {
+    if (!response || !response.message) {
+      const reason = response && (response.error || response.message);
       message.error({
-        content: "This Table is not vacant, Please try others",
+        content: typeof reason === 'string' && reason ? reason : "This table is not available. Please try another.",
         key: 1,
         icon: <CheckCircleOutlined />,
         style: {
@@ -263,12 +264,14 @@ export default function CustomerDetailsForm({ isPopupOpen, setPopupVisiblity }) 
           color: colors.headingColor,
         },
       })
+      return
     }
-    if (response.message) {
-      const customerDetail = customerOrderDraft(formdata, cart, restaurant_name);
-
-      navigate("/Verification", { state: customerDetail })
-    }
+    if (response.table_number) formdata.table_number = response.table_number
+    if (response.dining_table) formdata.dining_table = response.dining_table
+    const customerDetail = customerOrderDraft(formdata, cart, restaurant_name);
+    sessionStorage.removeItem("restro-reverify");
+    sessionStorage.removeItem("restro-reverify-phone");
+    navigate("/Verification", { state: customerDetail })
   }
 
   return (

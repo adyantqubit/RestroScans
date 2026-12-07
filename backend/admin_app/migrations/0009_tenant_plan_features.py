@@ -8,21 +8,25 @@ def copy_features_onto_each_tenant(apps, schema_editor):
     """Give every restaurant its own copy of its plan's features."""
     PlanFeature = apps.get_model('admin_app', 'PlanFeature')
     Tenant = apps.get_model('admin_app', 'Tenant')
-    grouped = {}
-    for plan, feature in PlanFeature.objects.values_list('plan', 'feature'):
-        grouped.setdefault(plan, set()).add(feature)
+    # Drop the old plan-level rows. Existing restaurants receive the starter
+    # set below, not whatever features were stored on the previous plans.
     PlanFeature.objects.all().delete()
     for tenant in Tenant.objects.exclude(schema_name='public'):
-        plan = (tenant.Subscribe_plan or '').strip().lower()
-        if plan not in catalog.PLAN_DEFAULTS:
-            plan = 'starter'
-        features = grouped.get(plan) or set(catalog.PLAN_DEFAULTS[plan])
+        # Existing restaurants stay on the menu plan. Do not copy a higher
+        # plan's features onto them from the old catalog rows.
+        plan = 'starter'
+        if (tenant.Subscribe_plan or '').strip().lower() != plan:
+            Tenant.objects.filter(pk=tenant.pk).update(Subscribe_plan=plan)
+        features = set(catalog.PLAN_DEFAULTS[plan])
         for feature in features:
             if feature in catalog.KNOWN_CODES:
                 PlanFeature.objects.create(tenant_id=tenant.id, plan=plan, feature=feature)
 
 
 class Migration(migrations.Migration):
+
+    # Feature rows are copied, then the same table is altered.
+    atomic = False
 
     dependencies = [
         ('admin_app', '0008_planfeature'),

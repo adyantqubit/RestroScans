@@ -2,7 +2,7 @@ import appStyle from "./App.module.css";
 
 import Cover from "./screens/Cover/user_interface/containers/Cover";
 
-import { BrowserRouter, Routes, Route, Link, useNavigate, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useNavigate, Navigate, useLocation } from "react-router-dom";
 import MenuItem from "./screens/Menu/user_interface/containers/MenuItem";
 import Footer from "./screens/Footer/user_interface/containers/Footer";
 import Cart from "./screens/Cart/user_interface/containers/Cart";
@@ -33,6 +33,16 @@ import { resolveTenantSlug } from './utils/tenant';
 import { hasFeature } from './plans';
 import API from './http/http_client';
 import { getOrderItemsAndOrderAPI } from './screens/Order/services/orderService';
+
+function VerificationGate({ subscribePlan }) {
+  const location = useLocation();
+  const resume = Boolean(location.state && location.state.resume) || sessionStorage.getItem("restro-reverify") === "1";
+  if (secureLocalStorage.getItem("order") && !resume) {
+    return <Navigate to="/cart" replace />;
+  }
+  if (subscribePlan === null) return null;
+  return hasFeature(subscribePlan, "order") ? <Otppopup /> : <Navigate to="/menu-item" />;
+}
 
 function App() {
   const { colors, restaurant_name, subscribePlan, orderItems, setOrderItem, orders, setOrders } = useContext(GlobalContext)
@@ -125,7 +135,11 @@ function App() {
           try { window.dispatchEvent(new CustomEvent('restro-catalog-sse', { detail: JSON.parse(message.data) })); } catch (_) {}
         })
         stream.onerror = () => { stream.close(); if (source === stream) source = null; scheduleRetry() }
-      } catch (err) { scheduleRetry() }
+      } catch (err) {
+        const status = err && err.response && err.response.status;
+        if (status === 403) return;
+        scheduleRetry();
+      }
     }
     if (tenant) connect()
     return () => { closed = true; clearTimeout(retry); if (source) source.close() }
@@ -283,7 +297,7 @@ function App() {
 
           <Route exact path="/rating-review" element={planGate('rating', <RatingAndReview />)} />
 
-          <Route path="/Verification" element={secureLocalStorage.getItem('order') ? <Navigate to="/cart" /> : (planGate('order', <Otppopup />))} />
+          <Route path="/Verification" element={<VerificationGate subscribePlan={subscribePlan} />} />
 
         </Routes>
         <Footer />

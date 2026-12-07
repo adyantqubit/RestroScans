@@ -752,7 +752,7 @@ function TableFloor() {
     loadDiningTables().then(data => setTables(data?.tables || [])).catch(() => setTables([]));
     loadDashboard().then(data => setOrders([
       data?.todays_newly_placed_orders, data?.todays_pending_orders,
-      data?.todays_served_orders, data?.todays_paid_orders,
+      data?.todays_cooked_orders, data?.todays_served_orders, data?.todays_paid_orders,
     ].flat().filter(tableStillSeated))).catch(() => setOrders([]));
   }, []);
   if (!tables.length) return null;

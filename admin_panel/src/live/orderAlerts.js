@@ -22,3 +22,18 @@ export function kitchenNotice(event) {
   const order = event?.order_id ? `Order ${event.order_id}` : 'Order';
   return `${order} accepted. Tap Print KOT.`;
 }
+
+export function pinKitchenTicket(current, orderId) {
+  const id = String(orderId || '');
+  if (!id) return Array.isArray(current) ? current : [];
+  return [id, ...(current || []).filter((item) => item !== id)].slice(0, 20);
+}
+
+export function kitchenTicketOrder(rows, pinned) {
+  const rank = new Map((pinned || []).map((id, index) => [String(id), index]));
+  return [...(rows || [])].sort((left, right) => {
+    const leftRank = rank.has(String(left.order_id)) ? rank.get(String(left.order_id)) : 1000;
+    const rightRank = rank.has(String(right.order_id)) ? rank.get(String(right.order_id)) : 1000;
+    return leftRank - rightRank;
+  });
+}

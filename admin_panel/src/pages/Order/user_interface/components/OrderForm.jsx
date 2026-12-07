@@ -6,7 +6,7 @@ import httpClient, { explainFailure } from "../../../../http/http_client";
 import style from "../style/orderform.module.css";
 import { useApp } from "../../../../Context/AppContext";
 import { Modal } from "../../../../ui";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   loadOrderDetails,
   loadOrderItems,
@@ -55,7 +55,8 @@ const OrderForm = ({ embedded = false, recordId = null, onSaved, onClose, staffM
   }, [complaintRequest, recordId]);
   const navigate = useNavigate();
   const { state } = useLocation();
-  const id = embedded ? recordId : (state ? state.id : null);
+  const { id: routeId } = useParams();
+  const id = embedded ? recordId : ((state && state.id) || routeId || null);
   const { Message, enableHeader } = useApp();
   const [verification, setVerification] = useState(null);
   const [verificationBusy, setVerificationBusy] = useState(false);

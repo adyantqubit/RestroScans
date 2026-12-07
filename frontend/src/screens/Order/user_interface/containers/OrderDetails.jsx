@@ -19,6 +19,7 @@ import SocialLinks from "../../../Footer/user_interface/components/SocialLinks";
 import { useOrderDetailsState } from "../../usestate/orderDetailsState";
 
 import { submitItemComplaint } from "../../api/orderApi";
+import { taxRateLabel } from "../../../../utils/taxLabel";
 
 export default function OrderDetails() {
   const [complaintItem, setComplaintItem] = useState(null);
@@ -40,8 +41,19 @@ export default function OrderDetails() {
     orders: contextOrder,
   } = useContext(GlobalContext);
 
-  const orders = contextOrder?.order_id ? contextOrder : (secureLocalStorage.getItem("order") || {});
-  const orderItems = Array.isArray(contextItems) ? contextItems.filter(Boolean) : [];
+  const storedOrder = secureLocalStorage.getItem("order") || {};
+  const storedItems = Array.isArray(secureLocalStorage.getItem("orderItem"))
+    ? secureLocalStorage.getItem("orderItem").filter(Boolean)
+    : [];
+  const orders = contextOrder?.order_id === storedOrder.order_id ? contextOrder : (contextOrder?.order_id && !storedOrder.order_id ? contextOrder : storedOrder);
+  const contextList = Array.isArray(contextItems) ? contextItems.filter(Boolean) : [];
+  const orderItems = contextOrder?.order_id === orders.order_id ? contextList : storedItems;
+  useEffect(() => {
+    if (storedOrder.order_id && contextOrder?.order_id !== storedOrder.order_id) {
+      setOrders(storedOrder);
+      setOrderItem(storedItems);
+    }
+  }, [storedOrder.order_id]);
   const money = value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "0.00";
   var i = 1;
 
@@ -240,7 +252,7 @@ export default function OrderDetails() {
       });
     }
     else {
-      message.error("This item cannot be removed. The restaurant may have accepted the order.");
+      message.error(response?.error || response?.message || "This item cannot be removed. The restaurant may have accepted the order.");
     }
     setLoading(false);
     getOrderItemsAndOrder();
@@ -543,9 +555,7 @@ export default function OrderDetails() {
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
                                 (
-                                {(((orders.cgst / orders.total) * 100).toFixed(
-                                  2
-                                ))}{" "}
+                                {taxRateLabel(settingData?.cgst, orders.cgst, orders.total)}{" "}
                                 %) :
                               </div>{" "}
                             </div>{" "}
@@ -561,10 +571,7 @@ export default function OrderDetails() {
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
                                 (
-                                {(
-                                  ((orders.sgst / orders.total) * 100).toFixed(
-                                    2
-                                  ))}{" "}
+                                {taxRateLabel(settingData?.sgst, orders.sgst, orders.total)}{" "}
                                 %) :
                               </div>{" "}
                             </div>{" "}
@@ -647,23 +654,7 @@ export default function OrderDetails() {
                             <div className="order-calculation-label">
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
-                                {orders.loyality_point_price > 0 ?
-                                  <>
-                                    (
-                                    {(
-                                      ((orders.cgst / orders.total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>
-                                  : <>
-                                    (
-                                    {(
-                                      ((orders.cgst / orders.sub_total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>}
+                                ({taxRateLabel(settingData?.cgst, orders.cgst, orders.total || orders.sub_total)} %) :
                               </div>{" "}
                             </div>{" "}
                             <div className="order-calculation-text">
@@ -677,23 +668,7 @@ export default function OrderDetails() {
                             <div className="order-calculation-label">
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
-                                {orders.loyality_point_price > 0 ?
-                                  <>
-                                    (
-                                    {(
-                                      ((orders.sgst / orders.total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>
-                                  : <>
-                                    (
-                                    {(
-                                      ((orders.sgst / orders.sub_total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>}
+                                ({taxRateLabel(settingData?.sgst, orders.sgst, orders.total || orders.sub_total)} %) :
                               </div>{" "}
                             </div>{" "}
                             <div className="order-calculation-text">

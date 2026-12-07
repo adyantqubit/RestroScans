@@ -506,9 +506,9 @@ function MenuItem() {
     const saveRatingData = ratingPayload(value, formdata.review);
     var tenantName = localStorage.getItem("tenantName")
     const response = await postRatingReview(saveRatingData, tenantName);
-    if (response.msg) {
+    if (response && response.msg) {
       message.success({
-        content: "Thankyou for your feedback",
+        content: "Thank you for your feedback",
         key: 1,
         icon: <CheckCircleOutlined />,
         style: {
@@ -519,9 +519,12 @@ function MenuItem() {
           color: colors.headingColor,
         },
       });
+      handleRatingCancel()
+      form.resetFields()
+      return
     }
-    handleRatingCancel()
-    form.resetFields()
+    const reason = response && (response.message || response.error);
+    message.error(typeof reason === "string" && reason ? reason : "The rating could not be saved. Please try again.");
   };
 
   return (
@@ -1507,7 +1510,7 @@ function MenuItem() {
                       className="done-btn"
                       style={{ background: colors.bannerColor, color: colors.backgroundTheme, }}
                     >
-                      Sent
+                      Send
                     </Button>
                   </div>
                 </Form.Item>

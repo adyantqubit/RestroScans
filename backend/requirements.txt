@@ -41,6 +41,7 @@ pycparser==2.21
 PyJWT==2.4.0
 pyparsing==3.0.9
 PyQRCode==1.2.1
+qrcode[pil]==8.2
 pytz==2023.3
 requests==2.29.0
 rsa==4.9
@@ -51,4 +52,5 @@ urllib3==1.26.15
 python-dotenv==1.0.1
 channels==3.0.5
 channels-redis==4.1.0
+redis==8.1.0
 daphne==3.0.2

@@ -16,8 +16,13 @@ def copy_plan_features(apps, schema_editor):
     known_plans = {name for name, _label in catalog.PLAN_CHOICES}
 
     for tenant in Tenant.objects.all():
-        name = plan_names.get(tenant.Subscribe_plan_id, '')
-        tenant.subscribe_plan_name = name if name in known_plans else ''
+        # Restaurants already on the live app use the menu only. Put each of
+        # them on starter so ordering and the higher plans stay off. A plan
+        # can be raised later from Django admin for that restaurant alone.
+        if getattr(tenant, 'schema_name', '') == 'public':
+            tenant.subscribe_plan_name = ''
+        else:
+            tenant.subscribe_plan_name = 'starter'
         tenant.save(update_fields=['subscribe_plan_name'])
 
     seen = set()
@@ -31,6 +36,9 @@ def copy_plan_features(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+
+    # Restaurant rows are updated, then columns on that same table are removed.
+    atomic = False
 
     dependencies = [
         ('admin_app', '0007_plan_feature_choices'),

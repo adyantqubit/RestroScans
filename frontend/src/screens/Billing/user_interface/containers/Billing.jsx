@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { getBillingDataAPI, extractBillDateTime, billSubtotal } from '../../services/billingService';
 import { useBillingState } from "../../usestate/billingState";
 import { hasFeature } from '../../../../plans'
+import { taxRateLabel } from '../../../../utils/taxLabel'
 
 const Billing = () => {
     const navigate = useNavigate();
@@ -170,8 +171,8 @@ const Billing = () => {
 
                                 {billingData?.detail.cgst > 0 || billingData?.detail.sgst > 0 ? (<div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>Total</div><div>:</div> </div> <div className={style.calculationText}>{rupee_sign}{billingData.detail.total.toFixed(2)}</div></div>) : null}
 
-                                {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({Math.round(billingData.detail.cgst / billingData.detail.total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
-                                {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({Math.round(billingData.detail.sgst / billingData.detail.total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
+                                {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({taxRateLabel(billingData.restro_number?.cgst, billingData.detail.cgst, billingData.detail.total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
+                                {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({taxRateLabel(billingData.restro_number?.sgst, billingData.detail.sgst, billingData.detail.total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
                                 <div className={style.breakLine} style={{ width: "98%" }} />
                                 <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>Grand Total</div><div>:</div></div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.final_amount).toFixed(2)}</div></div>
                             </>
@@ -187,12 +188,12 @@ const Billing = () => {
 
                                 {billingData?.detail.loyality_point_price > 0 && billingData?.detail.loyality_point_price != null ?
                                     <>
-                                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({Math.round(billingData.detail.cgst / billingData.detail.total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
-                                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({Math.round(billingData.detail.sgst / billingData.detail.total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
+                                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({taxRateLabel(billingData.restro_number?.cgst, billingData.detail.cgst, billingData.detail.total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
+                                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({taxRateLabel(billingData.restro_number?.sgst, billingData.detail.sgst, billingData.detail.total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
                                     </>
                                     : <>
-                                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({(billingData.detail.cgst / billingData.detail.sub_total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
-                                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({(billingData.detail.sgst / billingData.detail.sub_total * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
+                                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({taxRateLabel(billingData.restro_number?.cgst, billingData.detail.cgst, billingData.detail.total || billingData.detail.sub_total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
+                                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({taxRateLabel(billingData.restro_number?.sgst, billingData.detail.sgst, billingData.detail.total || billingData.detail.sub_total)}%) :</div> </div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
                                     </>}
                                 {billingData?.detail.cgst > 0 || billingData?.detail.sgst > 0 ? <div className={style.breakLine} style={{ width: "98%" }} /> : null}
                                 <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>Grand Total</div><div>:</div></div> <div className={style.calculationText}>{rupee_sign}{(billingData.detail.final_amount).toFixed(2)}</div></div>

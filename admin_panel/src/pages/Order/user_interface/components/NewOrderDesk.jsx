@@ -64,17 +64,21 @@ export default function NewOrderDesk({ onBack, staffSession = null, selectedTabl
 
   function addItem(item, size) {
     if (item.kitchen_available === false) { desk.setError(`${item.name} is currently unavailable.`); return; }
-    const result = addDeskLine(desk.cart, item, size);
-    if (result.error) {
-      desk.setError(result.error);
-      return;
-    }
-    desk.setError('');
-    desk.setCart(result.cart);
+    let rejected = '';
+    desk.setCart(current => {
+      const result = addDeskLine(current, item, size);
+      if (result.error) {
+        rejected = result.error;
+        return current;
+      }
+      rejected = '';
+      return result.cart;
+    });
+    desk.setError(rejected);
   }
 
   function changeQty(index, delta) {
-    desk.setCart(changeDeskQuantity(desk.cart, index, delta));
+    desk.setCart(current => changeDeskQuantity(current, index, delta));
   }
 
   const estimate = deskEstimate(desk.cart);
@@ -162,7 +166,7 @@ export default function NewOrderDesk({ onBack, staffSession = null, selectedTabl
               <div className={style.price}>₹{money(item.offer_percent ? item.sale_full : item.price_full)}</div>
               <div className={style.sizes}>
                 <button type="button" disabled={item.kitchen_available === false} onClick={() => addItem(item, 'Full')}>{desk.allowHalf ? 'Add Full' : '+ Add'}</button>
-                {desk.allowHalf ? <button type="button" disabled={item.kitchen_available === false} onClick={() => addItem(item, 'Half')}>Add Half</button> : null}
+                {desk.allowHalf && Number(item.price_half) > 0 ? <button type="button" disabled={item.kitchen_available === false} onClick={() => addItem(item, 'Half')}>Add Half</button> : null}
               </div>
             </div>
           ))}

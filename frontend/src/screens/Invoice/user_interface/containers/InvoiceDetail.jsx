@@ -7,6 +7,7 @@ import Payment from "../../../Payment/user_interface/containers/Payment";
 import { getOrderItemsAndOrderAPI, extractOrderDateTime } from '../../../Order/services/orderService';
 import Spinner from "../../../../components/Spinner/Spinner";
 import { useInvoiceDetailState } from "../../usestate/invoiceDetailState";
+import { taxRateLabel } from "../../../../utils/taxLabel";
 
 export default function InvoiceDetail() {
   // get colors from context
@@ -23,6 +24,7 @@ export default function InvoiceDetail() {
   const orders = contextOrder?.order_id ? contextOrder : (secureLocalStorage.getItem("order") || {});
   const orderItems = Array.isArray(contextItems) ? contextItems.filter(Boolean) : [];
   const money = value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "0.00";
+  const settingData = secureLocalStorage.getItem("setting_data") || {};
   var i = 1;
 
   var backgroundColor = 1;
@@ -248,9 +250,7 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
                                 (
-                                {(((orders.cgst / orders.total) * 100).toFixed(
-                                  2
-                                ))}
+                                {taxRateLabel(settingData.cgst, orders.cgst, orders.total)}
                                 %) :
                               </div>{" "}
                             </div>{" "}
@@ -266,9 +266,7 @@ export default function InvoiceDetail() {
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
                                 (
-                                {(((orders.sgst / orders.total) * 100).toFixed(
-                                  2
-                                ))}
+                                {taxRateLabel(settingData.sgst, orders.sgst, orders.total)}
                                 %) :
                               </div>{" "}
                             </div>{" "}
@@ -345,23 +343,7 @@ export default function InvoiceDetail() {
                             <div className="calculationLabel">
                               <div style={{ width: "98%" }}>CGST</div>
                               <div>
-                                {orders.loyality_point_price > 0 ?
-                                  <>
-                                    (
-                                    {(
-                                      ((orders.cgst / orders.total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>
-                                  : <>
-                                    (
-                                    {(
-                                      ((orders.cgst / orders.sub_total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>}
+                                ({taxRateLabel(settingData.cgst, orders.cgst, orders.total || orders.sub_total)} %) :
                               </div>{" "}
                             </div>{" "}
                             <div className="calculationText">
@@ -375,23 +357,7 @@ export default function InvoiceDetail() {
                             <div className="calculationLabel">
                               <div style={{ width: "98%" }}>SGST</div>
                               <div>
-                                {orders.loyality_point_price > 0 ?
-                                  <>
-                                    (
-                                    {(
-                                      ((orders.sgst / orders.total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>
-                                  : <>
-                                    (
-                                    {(
-                                      ((orders.sgst / orders.sub_total) *
-                                        100
-                                      ).toFixed(2))}
-                                    %) :
-                                  </>}
+                                ({taxRateLabel(settingData.sgst, orders.sgst, orders.total || orders.sub_total)} %) :
                               </div>{" "}
                             </div>{" "}
                             <div className="calculationText">

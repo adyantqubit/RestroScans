@@ -31,8 +31,12 @@ def _request(token=None, staff=False):
     return SimpleNamespace(headers=headers, data={}, tenant=SimpleNamespace(schema_name='demo'), _staff=staff)
 
 
-def _order(phone='9876543210'):
-    return SimpleNamespace(customer_id=SimpleNamespace(contact_number=phone))
+def _order(phone='9876543210', status=None, payment=None):
+    return SimpleNamespace(
+        customer_id=SimpleNamespace(contact_number=phone),
+        order_status=status,
+        payment_status=payment,
+    )
 
 
 class OrderTokenTests(unittest.TestCase):
@@ -73,6 +77,21 @@ class OrderAccessTests(unittest.TestCase):
     def test_owner_is_locked_out_after_grace(self):
         very_late = _token(expires_in=timedelta(hours=-13))
         self.assertFalse(self._allowed(_request(very_late), _order()))
+
+    def test_unfinished_order_stays_open_the_next_day(self):
+        yesterday = _token(expires_in=timedelta(hours=-30))
+        order = _order(status='Served', payment='Pending')
+        self.assertTrue(self._allowed(_request(yesterday), order))
+
+    def test_paid_or_cancelled_order_does_not_keep_an_expired_token(self):
+        yesterday = _token(expires_in=timedelta(hours=-30))
+        self.assertFalse(self._allowed(_request(yesterday), _order(status='Served', payment='Completed')))
+        self.assertFalse(self._allowed(_request(yesterday), _order(status='Cancelled', payment='Pending')))
+
+    def test_expired_token_for_another_phone_cannot_open_an_unfinished_order(self):
+        yesterday = _token(phone='9000000000', expires_in=timedelta(hours=-30))
+        order = _order(status='Placed', payment='Pending')
+        self.assertFalse(self._allowed(_request(yesterday), order))
 
     def test_someone_elses_order_is_denied(self):
         self.assertFalse(self._allowed(_request(_token('9000000000')), _order('9876543210')))

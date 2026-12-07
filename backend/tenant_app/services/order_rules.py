@@ -20,9 +20,10 @@ LOYALTY_USED = 'is used'
 # action does that) or through Cooked. A paid bill is not cancelled here.
 NEXT_ORDER_STATUS = {
     'Placed': {'Confirm', 'Cancelled'},
-    'Confirm': {'Cooked', 'Served', 'Cancelled'},
-    'Cooked': {'Served', 'Cancelled'},
-    'Served': {'Cancelled'},
+    # Extra dishes move the ticket back to Placed so the floor confirms them again.
+    'Confirm': {'Cooked', 'Served', 'Cancelled', 'Placed'},
+    'Cooked': {'Served', 'Cancelled', 'Placed'},
+    'Served': {'Cancelled', 'Placed'},
     'Cancelled': set(),
 }
 
@@ -39,6 +40,8 @@ def enforce_status_transition(order):
     previous = order.initial('order_status') or 'Placed'
     if current not in NEXT_ORDER_STATUS.get(previous, set()):
         raise ValidationError({'order_status': 'Cannot change this order from %s to %s.' % (previous, current)})
+    if current == 'Placed' and previous != 'Placed' and order.payment_status in ('Paid', 'Completed'):
+        raise ValidationError({'order_status': 'A paid order cannot be moved back to Placed.'})
     if current == 'Cancelled' and order.payment_status in ('Paid', 'Completed'):
         raise ValidationError({'payment_status': 'A paid order cannot be cancelled here.'})
 
@@ -164,12 +167,12 @@ def _tax_rates(setting):
 
 def _set_totals(order, taxable, setting):
     cgst_rate, sgst_rate = _tax_rates(setting)
-    cgst = taxable * cgst_rate / 100
-    sgst = taxable * sgst_rate / 100
-    order.cgst = money(cgst)
-    order.sgst = money(sgst)
+    # Round each tax line first. The amount due is those rounded lines plus the
+    # rounded taxable total, so the bill adds up to the paisa.
+    order.cgst = money(taxable * cgst_rate / 100)
+    order.sgst = money(taxable * sgst_rate / 100)
     order.total = money(taxable)
-    order.final_amount = money(taxable + cgst + sgst)
+    order.final_amount = money(order.total + order.cgst + order.sgst)
 
 
 def _plain_totals(order, setting):

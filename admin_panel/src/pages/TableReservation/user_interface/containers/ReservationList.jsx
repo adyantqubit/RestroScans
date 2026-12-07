@@ -14,7 +14,7 @@ const STATUS_FILTERS = [
 ];
 
 const WHEN_FILTERS = [
-  { value: "upcoming", label: "Today" },
+  { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "Past" },
   { value: "all", label: "All dates" },
 ];

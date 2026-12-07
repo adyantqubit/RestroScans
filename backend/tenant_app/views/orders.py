@@ -531,8 +531,10 @@ from ..services.order_service import (
     lock_order_numbers,
     orderCreation,
     orderItemsCreation,
+    resolve_dining_table,
     responseDataCreation,
-    validateTable,
+    table_has_open_order,
+    table_location_label,
 )
 from ..services.otp_service import order_token_is_valid
 from ..services.pricing import money
@@ -578,6 +580,51 @@ def _active_total(order_items):
     return money(sum(item.price for item in order_items if item.item_status != 'Cancelled'))
 
 
+def _table_blocked(row, staff_ok):
+    if row.staff_status == 'unavailable' or (row.staff_status == 'reserved' and not staff_ok):
+        return 'This table is reserved or unavailable. Please contact restaurant staff.'
+    if table_has_open_order(row):
+        return 'This table already has an open order. Please ask the staff.'
+    return ''
+
+
+def _bind_order_table(payload, staff_ok):
+    """Point the order at a real table when the label matches one.
+
+    A staff counter or takeaway label that is not a dining table is kept as typed.
+    Customers have to name a real, free table. Returns ``(row, error_response)``.
+    """
+    from ..models import DiningTable
+
+    table_id = payload.get('dining_table')
+    if table_id not in (None, ''):
+        row = DiningTable.objects.select_for_update(of=('self',)).select_related('floor').filter(
+            pk=table_id, is_active=True).first()
+        if not row or (row.floor_id and not row.floor.is_active):
+            return None, Response({'message': 'Invalid or inactive table QR code.'}, status=400)
+        expected = table_location_label(row.name, row.floor.name if row.floor_id else '')
+        if payload.get('table_number') != expected:
+            return None, Response({'message': 'Table location does not match the QR code.'}, status=400)
+    else:
+        row, error = resolve_dining_table(payload.get('table_number'))
+        if error:
+            return None, Response({'message': error, 'tabel_error': error}, status=400)
+        if row is None:
+            if staff_ok and str(payload.get('table_number') or '').strip():
+                return None, None
+            message = 'This table was not found. Include the floor, for example Ground Floor · T1.'
+            return None, Response({'message': message, 'tabel_error': message}, status=400)
+        payload['table_number'] = table_location_label(
+            row.name, row.floor.name if row.floor_id else getattr(row, 'floor_name', ''))
+        payload['dining_table'] = row.pk
+        row = DiningTable.objects.select_for_update(of=('self',)).select_related('floor').get(pk=row.pk)
+
+    blocked = _table_blocked(row, staff_ok)
+    if blocked:
+        return None, Response({'message': blocked, 'tabel_error': blocked}, status=409)
+    return row, None
+
+
 class PostCustomerDetailsAPIView(APIView):
     @transaction.atomic
     def post(self, request, tenant):
@@ -608,30 +655,21 @@ class PostCustomerDetailsAPIView(APIView):
                 {'success': False, 'message': 'Add at least one dish before placing the order.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        table_id = data.get('dining_table')
-        if table_id not in (None, ''):
-            from ..models import DiningTable
-            row = DiningTable.objects.select_for_update(of=('self',)).select_related('floor').filter(pk=table_id, is_active=True).first()
-            if not row or (row.floor_id and not row.floor.is_active):
-                return Response({'message': 'Invalid or inactive table QR code.'}, status=400)
-            if row.staff_status == 'unavailable' or (row.staff_status == 'reserved' and not staff_ok):
-                return Response({'message': 'This table is reserved or unavailable. Please contact restaurant staff.'}, status=409)
-            expected = f'{row.floor.name} · {row.name}' if row.floor_id else f'Direct · {row.name}'
-            if data.get('table_number') != expected:
-                return Response({'message': 'Table location does not match the QR code.'}, status=400)
+        row, table_error = _bind_order_table(payload, staff_ok)
+        if table_error is not None:
+            return table_error
+        request._full_data = payload
+        data = request.data
         if data.get('fcmToken'):
             FcmNotification.objects.filter(registration_id=data['fcmToken']).update(
                 phone_number=data['contact_number'])
-
-        if data.get('validate_table') is True and not validateTable(data.get('table_number')):
-            return Response({'tabel_error': 'Tabel number is already running'})
 
         with transaction.atomic():
             lock_order_numbers()
             customer = _remember_customer(data)
             created = orderCreation(tenant, request)
             items = orderItemsCreation(request, created['order_obj'])
-            if table_id not in (None, '') and row.staff_status == 'reserved' and staff_ok:
+            if row is not None and row.staff_status == 'reserved' and staff_ok:
                 row.staff_status = 'occupied'
                 row.save(update_fields=['staff_status'])
 
@@ -648,20 +686,23 @@ class updateOrdersAPIView(APIView):
     def put(self, request, tenant):
         order = Order.objects.select_related('customer_id').get(order_id=request.data['orders'])
         ensure_order_access(request, tenant, order)
-        with transaction.atomic():
-            orderItemsCreation(request, order)
-
-        order_items = list(OrderItem.objects.filter(order_id=order).select_related('item_id').order_by('-id'))
-        sub_total = sum(
-            cart_line_price(line.item_id, line.serving_size, line.quantity) if line.item_id else line.price
-            for line in order_items if line.item_status != 'Cancelled'
-        )
-        serializer = OrderSerializer(order, data={'sub_total': money(sub_total), 'order_status': 'Placed'},
-                                     partial=True)
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            logger.warning('Order %s update rejected: %s', order.order_id, serializer.errors)
+        if order.order_status == 'Cancelled' or order.payment_status in ('Paid', 'Completed'):
+            return Response({'message': 'This order can no longer be changed.'}, status=400)
+        try:
+            with transaction.atomic():
+                orderItemsCreation(request, order)
+                order_items = list(OrderItem.objects.filter(order_id=order).select_related('item_id').order_by('-id'))
+                sub_total = sum(
+                    cart_line_price(line.item_id, line.serving_size, line.quantity) if line.item_id else line.price
+                    for line in order_items if line.item_status != 'Cancelled'
+                )
+                serializer = OrderSerializer(
+                    order, data={'sub_total': money(sub_total), 'order_status': 'Placed'}, partial=True)
+                serializer.is_valid(raise_exception=True)
+                serializer.save()
+        except ValidationError:
+            logger.warning('Order %s update rejected', order.order_id, exc_info=True)
+            return Response({'message': 'The order could not be updated.'}, status=400)
         return Response({
             'orderItemSerializer': OrderItemSerializer(order_items, many=True).data,
             'order': serializer.data,
@@ -1063,6 +1104,13 @@ class UpdateOrderStatus(APIView):
 
 class checkTableNumberApi(APIView):
     def get(self, request, tenant, table_number):
-        if validateTable(table_number):
-            return Response({'message': 'table number is available'})
-        return Response({'error': 'not available'})
+        row, error = resolve_dining_table(table_number)
+        if error:
+            return Response({'error': error})
+        if row is None:
+            return Response({'error': 'This table was not found. Include the floor, for example Ground Floor · T1.'})
+        blocked = _table_blocked(row, staff_ok=False)
+        if blocked:
+            return Response({'error': blocked})
+        label = table_location_label(row.name, row.floor.name if row.floor_id else getattr(row, 'floor_name', ''))
+        return Response({'message': 'table number is available', 'table_number': label, 'dining_table': row.id})

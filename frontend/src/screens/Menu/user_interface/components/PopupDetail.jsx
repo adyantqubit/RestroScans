@@ -26,6 +26,11 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
     }
 
     useEffect(() => {
+        const priced = item && (Number(item.discounted_full_price) > 0 || (colors.allow_half_price && Number(item.discounted_half_price) > 0));
+        if (isDetailPopupOpen && !priced) setDetailPopupVisiblity(false);
+    }, [isDetailPopupOpen, item]);
+
+    useEffect(() => {
         // whenever diffrent item is selected it reset the current quantity of item from cart
         if (item) {
             setQuantityFull(CurrentAddedQuantity("Full Plate"))
@@ -145,8 +150,8 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
             {contextHolder}
             {isDetailPopupOpen && (item.discounted_full_price > 0 || (colors.allow_half_price && item.discounted_half_price > 0)) ?
                 <div className={`${style.popupContainer} ${isDetailPopupOpen ? style.fade : null}`} id="detailModel">
-                    <div className={style.closeContainer}>
-                        <AiOutlineClose size={30} style={{ color: "#fff", margin: "auto 0" }} onClick={closePopup} />
+                    <div className={style.closeContainer} onClick={closePopup}>
+                        <AiOutlineClose size={30} style={{ color: "#fff", margin: "auto 0" }} />
                     </div>
 
                     {item ? <div className={style.InformationBox} style={{ backgroundColor: colors.backgroundTheme }}>
@@ -251,7 +256,7 @@ const PopupDetail = ({ item, isDetailPopupOpen, setDetailPopupVisiblity, bestSel
                             </button>
                         </div>
                     </div> : null}
-                </div> : setDetailPopupVisiblity(false)}
+                </div> : null}
         </>
     )
 }

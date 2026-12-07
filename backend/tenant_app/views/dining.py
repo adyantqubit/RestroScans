@@ -322,6 +322,8 @@ class PublicTableLocationAPI(APIView):
         # Table number is the visible table label, not DiningTable.id.
         expected = {str(table_number), f't{table_number}', f'table{table_number}'}
         matches = [row for row in candidates if re.sub(r'[^a-z0-9]', '', row.name.lower()) in expected]
+        if not matches:
+            return Response({'message': 'This table QR code is invalid or inactive.'}, status=404)
         if len(matches) != 1:
-            return Response({'message': 'Table not found or table number is ambiguous at this location.'}, status=404)
+            return Response({'message': 'That table number matches more than one table. Please ask the staff for a new QR code.'}, status=404)
         return Response({'table': table_data(matches[0])})

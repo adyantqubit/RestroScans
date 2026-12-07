@@ -21,6 +21,8 @@ import { confirmPhoneCode, phoneAuthMessage, sendPhoneCode } from '../../../../f
 
 const Otppopup = () => {
   const state = useLocation()
+  const resume = Boolean(state.state && state.state.resume) || sessionStorage.getItem("restro-reverify") === "1"
+  const phone = (state.state && state.state.contact_number) || sessionStorage.getItem("restro-reverify-phone") || ""
 
   const [api, contextHolder] =notification.useNotification()
   const navigate = useNavigate()
@@ -28,15 +30,15 @@ const Otppopup = () => {
   var { OTP, setOTP, isLoading, setLoading } = useOtppopupState();
 
    useEffect(()=>{
-    if(state.state && state.state.contact_number){
+    if(phone){
       onSignInSubmit()
     }
-   },[state.state && state.state.contact_number])
+   },[phone])
 
     const onSignInSubmit = async () => {
       setOTP("")
       try {
-        await sendPhoneCode(state.state.contact_number)
+        await sendPhoneCode(phone)
         notify("OTP has been sent","success")
       } catch (err) {
         notify(phoneAuthMessage(err),"error")
@@ -50,9 +52,16 @@ const Otppopup = () => {
       if(code.length>0){
         try {
           const idToken = await confirmPhoneCode(code)
-          const response = await verifyOrderOtp(state.state.contact_number, idToken)
+          const response = await verifyOrderOtp(phone, idToken)
           if (response && response.success && response.data && response.data.order_token) {
             localStorage.setItem("orderToken", response.data.order_token)
+            if (resume) {
+              sessionStorage.removeItem("restro-reverify")
+              sessionStorage.removeItem("restro-reverify-phone")
+              setLoading(false)
+              navigate("/order")
+              return
+            }
             notify("Proceeding Your order.","success")
             setTimeout(()=>{ SubmitOrder() }, 800)
             return
@@ -155,7 +164,7 @@ const Otppopup = () => {
       </div>
       <div className={style.formContainer} style={{ background: colors.subheadingBackgroundColor }}>
         <div className={style.formTitle}>OTP Verification</div>
-        <div className={style.reasonText}>Enter OTP received on {state.state.contact_number}</div>
+        <div className={style.reasonText}>Enter OTP received on {phone}</div>
 
          <div className={style.newDiv}>
         <OTPInput value={OTP} onChange={setOTP} autoFocus OTPLength={6} otpType="number" disabled={false} secure className={style.inputBox} />

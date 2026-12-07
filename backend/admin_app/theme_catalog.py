@@ -71,6 +71,9 @@ def ensure_default_themes(AppTheme, refresh_colors=True):
     When refresh_colors is True, built-in labels also get catalog color updates
     so demos stay aligned with the platform defaults.
     """
+    from admin_app.plan_catalog import sync_pk_sequence
+    sync_pk_sequence(AppTheme)
+
     first = None
     for index, palette in enumerate(DEFAULT_THEMES):
         label = palette['background_color_label']

@@ -10,8 +10,9 @@ Access is granted to:
   already sends that proof as ``X-Order-Token`` on every request.
 
 The OTP token only lives for ``OTP_TOKEN_MINUTES`` because it also lets a person *place* orders. Reading
-and updating an order that already exists is allowed for ``ORDER_ACCESS_GRACE_HOURS`` more, so a diner
-who waits for the food or the bill is not locked out of their own order.
+and updating an order that already exists is allowed for ``ORDER_ACCESS_GRACE_HOURS`` more. An order
+the guest left unfinished (still placed, cooking, or served, and not yet paid) stays open to that
+same phone even after the token's clock runs out, so coming back the next day does not lock them out.
 """
 
 from django.conf import settings
@@ -24,6 +25,16 @@ from .services.otp_service import order_token_is_valid
 
 DENIED_MESSAGE = 'Please verify your phone number to view or change this order.'
 
+UNFINISHED_STATUSES = {'Placed', 'Confirm', 'Cooked', 'Served'}
+SETTLED_PAYMENTS = {'Paid', 'Completed'}
+
+
+def order_is_unfinished(order):
+    """True while the guest can still be sitting with this order."""
+    if getattr(order, 'order_status', None) not in UNFINISHED_STATUSES:
+        return False
+    return getattr(order, 'payment_status', None) not in SETTLED_PAYMENTS
+
 
 def customer_may_access(request, tenant, order):
     """True when the caller is staff of this restaurant or the verified owner of ``order``.
@@ -35,8 +46,13 @@ def customer_may_access(request, tenant, order):
     if staff_identity_for_tenant(bearer_token(request), request.tenant.schema_name) is not None:
         return True
     token = request.headers.get('X-Order-Token') or request.data.get('order_token')
+    phone = order.customer_id.contact_number if getattr(order, 'customer_id', None) else ''
     grace = int(getattr(settings, 'ORDER_ACCESS_GRACE_HOURS', 12)) * 3600
-    return order_token_is_valid(token, order.customer_id.contact_number, tenant, leeway_seconds=grace)
+    if order_token_is_valid(token, phone, tenant, leeway_seconds=grace):
+        return True
+    if order_is_unfinished(order) and order_token_is_valid(token, phone, tenant, allow_expired=True):
+        return True
+    return False
 
 
 def ensure_order_access(request, tenant, order):

@@ -141,8 +141,9 @@ export default function ReservationForm({ embedded = false, record = null, onSav
     Message(reason, "warning");
   }
 
+  const tableLabel = (table) => table.location_label || `${table.floor_name || "Ground Floor"} · ${table.name}`;
   const knownTables = tables.filter((table) => table.is_active);
-  const extraTable = form.table_number && !knownTables.some((table) => table.name === form.table_number)
+  const extraTable = form.table_number && !knownTables.some((table) => tableLabel(table) === form.table_number)
     ? form.table_number
     : "";
 
@@ -166,7 +167,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
           <option value="">Unassigned</option>
           {extraTable ? <option value={extraTable}>{extraTable}</option> : null}
           {knownTables.map((table) => (
-            <option key={table.id} value={table.name}>{table.floor_name || "Ground Floor"} — {table.name} · {table.seats} seats</option>
+            <option key={table.id} value={tableLabel(table)}>{tableLabel(table)} · {table.seats} seats</option>
           ))}
         </select>
       </div>

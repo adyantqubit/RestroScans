@@ -1,0 +1,15 @@
+{
+  "name": "marketing_site",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3052",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3052"
+  },
+  "dependencies": {
+    "next": "^14.2.15",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}

@@ -14,8 +14,9 @@ from django.core.exceptions import ValidationError  # noqa: E402
 from django.db import models  # noqa: E402
 from tenant_app import models as tm  # noqa: E402
 from tenant_app.services import order_rules  # noqa: E402
+from tenant_app.services.order_board import service_columns
 from tenant_app.services.order_rules import enforce_status_transition
-from tenant_app.services.order_service import cart_line_price  # noqa: E402
+from tenant_app.services.order_service import cart_line_price, pick_table  # noqa: E402
 from tenant_app.services.pricing import line_price, offer_discount_for_item, parse_discount  # noqa: E402
 
 RUPEES = 'Discount in (₹)'
@@ -64,7 +65,7 @@ class OrderSaveRulesTests(unittest.TestCase):
     def test_rupee_discount_on_existing_order(self):
         order = self.save(make_setting(discount_in=RUPEES), discount_rupees=10.0)
         self.assertEqual(order.discount_percentage, 3.0)
-        self.assertEqual((order.total, order.cgst, order.sgst, order.final_amount), (323.33, 8.08, 8.08, 339.5))
+        self.assertEqual((order.total, order.cgst, order.sgst, order.final_amount), (323.33, 8.08, 8.08, 339.49))
 
     def test_percent_discount_on_existing_order(self):
         order = self.save(make_setting(discount_in=PERCENT), sub_total=200.0, discount_percentage=10.0)
@@ -194,6 +195,27 @@ class OfferApplicationTests(unittest.TestCase):
             self.assertEqual(cart_line_price(item, 'Full', 2), 400.0)
 
 
+class FloorBoardTests(unittest.TestCase):
+    def test_cooked_orders_stay_on_the_floor(self):
+        def pair(status, payment, number):
+            return SimpleNamespace(order_status=status, payment_status=payment), {'id': number}
+
+        board = service_columns([
+            pair('Placed', 'Pending', 1),
+            pair('Confirm', 'Pending', 2),
+            pair('Cooked', 'Pending', 3),
+            pair('Served', 'Pending', 4),
+            pair('Cooked', 'Paid', 5),
+            pair('Cancelled', 'Pending', 6),
+        ])
+        self.assertEqual([row['id'] for row in board['todays_cooked_orders']], [3])
+        self.assertEqual([row['id'] for row in board['todays_pending_orders']], [2])
+        self.assertEqual([row['id'] for row in board['todays_served_orders']], [4])
+        self.assertEqual([row['id'] for row in board['todays_paid_orders']], [5])
+        self.assertNotIn(3, [row['id'] for row in board['todays_pending_orders']])
+        self.assertNotIn(3, [row['id'] for row in board['todays_served_orders']])
+
+
 class StatusTransitionTests(unittest.TestCase):
     def order(self, current, previous, payment='Pending', pk=7):
         order = tm.Order(order_status=current, payment_status=payment)
@@ -214,11 +236,48 @@ class StatusTransitionTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             enforce_status_transition(self.order('Cancelled', 'Served', payment='Paid'))
 
+    def test_extra_dishes_can_return_an_open_order_to_placed(self):
+        enforce_status_transition(self.order('Placed', 'Confirm'))
+        enforce_status_transition(self.order('Placed', 'Served'))
+        with self.assertRaises(ValidationError):
+            enforce_status_transition(self.order('Placed', 'Served', payment='Paid'))
+
     def test_new_order_must_start_placed(self):
         fresh = tm.Order(order_status='Served')
         fresh.pk = None
         with self.assertRaises(ValidationError):
             enforce_status_transition(fresh)
+
+
+class PickTableTests(unittest.TestCase):
+    def rows(self):
+        return [
+            SimpleNamespace(name='T1', floor_name='Ground Floor', is_active=True),
+            SimpleNamespace(name='T1', floor_name='First Floor', is_active=True),
+            SimpleNamespace(name='T2', floor_name='Ground Floor', is_active=True),
+        ]
+
+    def test_full_location_and_floor_hint_match_one_table(self):
+        rows = self.rows()
+        chosen, error = pick_table('Ground Floor · T1', rows)
+        self.assertIsNone(error)
+        self.assertEqual(chosen.floor_name, 'Ground Floor')
+        chosen, error = pick_table('first floor 1', rows)
+        self.assertEqual(chosen.floor_name, 'First Floor')
+        chosen, error = pick_table('2', rows)
+        self.assertEqual(chosen.name, 'T2')
+
+    def test_bare_number_on_two_floors_is_rejected_and_parcel_is_not_a_table(self):
+        rows = self.rows()
+        chosen, error = pick_table('T1', rows)
+        self.assertIsNone(chosen)
+        self.assertIn('more than one floor', error)
+        chosen, error = pick_table('Parcel', rows)
+        self.assertIsNone(chosen)
+        self.assertIsNone(error)
+        chosen, error = pick_table('99999', rows)
+        self.assertIsNone(chosen)
+        self.assertIsNone(error)
 
 
 if __name__ == '__main__':

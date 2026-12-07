@@ -14,6 +14,7 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')
 django.setup()
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.db import connection
@@ -83,7 +84,7 @@ def ensure_public():
     public = Tenant(
         schema_name='public',
         tenant_name='public',
-        domain_url='restroscans.com',
+        domain_url=settings.BASE_DOMAIN,
     )
     public.auto_create_schema = False
     public.save()
@@ -128,14 +129,14 @@ def ensure_tenant():
         tenant = Tenant(
             schema_name='demo',
             tenant_name='demo',
-            domain_url='demo.restroscans.com',
+            domain_url=f'demo.{settings.BASE_DOMAIN}',
             restaurant_name=request,
             Subscribe_plan='delicious',
         )
         tenant.save()
     else:
         tenant.tenant_name = 'demo'
-        tenant.domain_url = 'demo.restroscans.com'
+        tenant.domain_url = f'demo.{settings.BASE_DOMAIN}'
         tenant.restaurant_name = request
         tenant.Subscribe_plan = 'delicious'
         tenant.save()

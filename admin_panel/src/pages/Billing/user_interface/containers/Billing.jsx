@@ -137,17 +137,17 @@ const Billing = () => {
                         {billingData?.detail.loyality_point_price > 0 ?
                             <div className={style.calculationLine}>
                                 <div className={style.calculationLabel}>
-                                    <div style={{ width: "98%" }}>Discount</div>
+                                    <div style={{ width: "98%" }}>Loyality price</div>
                                     <div> :</div>
                                 </div>
                                 <div className={style.calculationText}>{(billingData.detail.loyality_point_price).toFixed(2)}</div></div> : null}
 
-                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({(billingData.detail.cgst / SubtotalOfItems() * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
+                        {billingData?.detail.cgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>CGST</div><div>({(billingData.detail.cgst / (billingData.detail.total || SubtotalOfItems()) * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{(billingData.detail.cgst).toFixed(2)}</div></div> : null}
 
-                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({(billingData.detail.sgst / SubtotalOfItems() * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
+                        {billingData?.detail.sgst > 0 ? <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>SGST</div><div>({(billingData.detail.sgst / (billingData.detail.total || SubtotalOfItems()) * 100).toFixed(2)}%) :</div> </div> <div className={style.calculationText}>{(billingData.detail.sgst).toFixed(2)}</div></div> : null}
 
                         {billingData?.detail.cgst > 0 && billingData?.detail.sgst > 0 ? <div className={style.breakLine} style={{ width: "98%" }} /> : null}
-                        <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>Total</div><div>:</div></div> <div className={style.calculationText}>{(SubtotalOfItems() + billingData.detail.cgst + billingData.detail.sgst).toFixed(2)}</div></div>
+                        <div className={style.calculationLine}><div className={style.calculationLabel}><div style={{ width: "98%" }}>Total</div><div>:</div></div> <div className={style.calculationText}>{Number(billingData.detail.final_amount).toFixed(2)}</div></div>
 
                     </div>
                 </div>
@@ -155,7 +155,7 @@ const Billing = () => {
                 <div className={style.breakLine} />
                 <div className={style.TotalBoxContainer} >
                     <div className={style.TotalBox}>
-                        <div className={style.calculationLine}><div className={style.TotalLabel}>Total :</div> <div className={style.TotalText}>{(SubtotalOfItems() + billingData.detail.cgst + billingData.detail.sgst).toFixed(2)}</div></div>
+                        <div className={style.calculationLine}><div className={style.TotalLabel}>Total :</div> <div className={style.TotalText}>{Number(billingData.detail.final_amount).toFixed(2)}</div></div>
 
                     </div>
                 </div>

@@ -61,7 +61,16 @@ export async function resolveQrTable() {
   const path = location.floor === null
     ? `/public-table/table/${location.table}/`
     : `/public-table/floor/${location.floor}/table/${location.table}/`;
-  const response = await httpClient.get(path).then(readBody);
-  if (!response?.table) throw new Error('This table QR code is invalid or inactive.');
-  return response.table;
+  try {
+    const response = await httpClient.get(path).then(readBody);
+    if (!response?.table) throw new Error('This table QR code is invalid or inactive.');
+    return response.table;
+  } catch (err) {
+    const serverMessage = err && err.response && err.response.data && err.response.data.message;
+    if (err && err.response && err.response.status === 404) {
+      throw new Error(typeof serverMessage === 'string' && serverMessage ? serverMessage : 'This table QR code is invalid or inactive.');
+    }
+    const message = (err && err.userMessage) || serverMessage;
+    throw new Error(typeof message === 'string' && message ? message : 'This table QR code is invalid or inactive.');
+  }
 }

@@ -436,11 +436,38 @@ def setting_write_data(request, data):
     return data
 
 
+def sync_pk_sequence(model):
+    """Move a PostgreSQL id sequence past rows that were inserted with explicit ids."""
+    from django.db import connection
+
+    if connection.vendor != 'postgresql':
+        return
+    table = model._meta.db_table
+    column = model._meta.pk.column
+    qn = connection.ops.quote_name
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_get_serial_sequence(%s, %s)', [table, column])
+        found = cursor.fetchone()
+        sequence = found[0] if found else None
+        if not sequence:
+            return
+        cursor.execute(
+            'SELECT setval(%s, COALESCE((SELECT MAX({col}) FROM {tbl}), 1), '
+            '(SELECT MAX({col}) FROM {tbl}) IS NOT NULL)'.format(
+                col=qn(column),
+                tbl=qn(table),
+            ),
+            [sequence],
+        )
+
+
 def seed_catalog(apps):
     """Create the four plans and their features. A plan that already has features is left as the superuser set it."""
     Features = apps.get_model('admin_app', 'Features')
     Plans = apps.get_model('admin_app', 'Plans')
     PlannedFeatures = apps.get_model('admin_app', 'PlannedFeatures')
+    for model in (Features, Plans, PlannedFeatures):
+        sync_pk_sequence(model)
 
     features = {}
     for code, label in FEATURES:

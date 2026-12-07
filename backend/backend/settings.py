@@ -287,6 +287,13 @@ FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID', '')
 # --- Real-time (Channels) -----------------------------------------------------
 
 REDIS_URL = env('REDIS_URL', '')
+# One local process can use the in-memory channel layer. Production ASGI
+# (live orders and SSE) shares events through Redis, so a blank URL is refused.
+if not DEBUG and not REDIS_URL:
+    raise ImproperlyConfigured(
+        'REDIS_URL must be set in backend/.env when DEBUG=False. '
+        'Example: redis://127.0.0.1:6379/0'
+    )
 try:
     import channels  # noqa: F401
 
@@ -301,7 +308,8 @@ try:
     else:
         CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 except ImportError:
-    pass
+    if not DEBUG:
+        raise ImproperlyConfigured('channels must be installed to run the production ASGI server.')
 
 # --- Logging ------------------------------------------------------------------
 

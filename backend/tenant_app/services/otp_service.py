@@ -87,12 +87,26 @@ def verify_firebase_order(phone, id_token, tenant_slug):
     return True, 'OTP verified.', token
 
 
-def order_token_is_valid(token, phone, tenant_slug, leeway_seconds=0):
-    """True for an unexpired OTP token for ``phone``; ``leeway_seconds`` keeps it usable a while longer."""
+def order_token_is_valid(token, phone, tenant_slug, leeway_seconds=0, allow_expired=False):
+    """True for an OTP token for ``phone``.
+
+    ``leeway_seconds`` keeps a recently expired token usable. ``allow_expired``
+    accepts any age, which is only for an order the guest already placed.
+    Placing a new order never sets it, so an old token cannot start another order.
+    """
     if not token:
         return False
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'], leeway=leeway_seconds)
+        kwargs = {}
+        if allow_expired:
+            kwargs['options'] = {'verify_exp': False}
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=['HS256'],
+            leeway=leeway_seconds,
+            **kwargs,
+        )
     except Exception:
         return False
     return (

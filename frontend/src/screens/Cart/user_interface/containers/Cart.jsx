@@ -17,6 +17,7 @@ import blankCart from "../../../../images/blankCart.png"
 
 import { useCartState } from "../../usestate/cartState";
 import { useBlankPageState } from "../../usestate/blankPageState";
+import { message } from "antd";
 
 const Cart = () => {
   TenantValidate()
@@ -31,7 +32,7 @@ const Cart = () => {
       return
     }
     setCart(next.cart)
-    localStorage.setItem('cart', JSON.stringify(cart))
+    localStorage.setItem('cart', JSON.stringify(next.cart))
   }
 
   { }
@@ -47,20 +48,23 @@ const Cart = () => {
     const cartData = orderUpdatePayload(cart, orders, orderItem);
     var tenantName = localStorage.getItem("tenantName")
     const response = await updateOrdersApi(tenantName, cartData);
-    if (response) {
-      if (secureLocalStorage.getItem("order") && secureLocalStorage.getItem("orderItem")) {
-        secureLocalStorage.removeItem('order');
-        secureLocalStorage.removeItem('orderItem');
-        secureLocalStorage.setItem("order", response.order)
-        secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
+    if (!response || !response.order) {
+      const reason = response && (response.message || response.error);
+      message.error(typeof reason === 'string' ? reason : 'The order could not be updated. Please try again.');
+      return;
+    }
+    if (secureLocalStorage.getItem("order") && secureLocalStorage.getItem("orderItem")) {
+      secureLocalStorage.removeItem('order');
+      secureLocalStorage.removeItem('orderItem');
+      secureLocalStorage.setItem("order", response.order)
+      secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
 
-        localStorage.removeItem('cart');
-        setCart([]);
-      }
-      else {
-        secureLocalStorage.setItem("order", response.order)
-        secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
-      }
+      localStorage.removeItem('cart');
+      setCart([]);
+    }
+    else {
+      secureLocalStorage.setItem("order", response.order)
+      secureLocalStorage.setItem("orderItem", response.orderItemSerializer)
     }
     navigate('/order')
   };

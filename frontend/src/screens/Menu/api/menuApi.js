@@ -1,5 +1,5 @@
 import httpClient from "../../../http/http_client";
-import { quiet, readBody } from "../../../http/responses";
+import { errorBody, quiet, readBody } from "../../../http/responses";
 
 const json = { headers: { "Content-Type": "application/json" } };
 
@@ -12,5 +12,5 @@ export function getofferDetails(tenantId) {
 }
 
 export function postRatingReview(formdata, tenantId) {
-  return httpClient.post("/rating-review/", formdata, json).then(readBody).catch(quiet);
+  return httpClient.post("/rating-review/", formdata, json).then(readBody).catch(errorBody);
 }

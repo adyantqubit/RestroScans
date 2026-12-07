@@ -1,0 +1,14 @@
+:root {
+  --primary-color: #1cafbe;
+  --secondary-color: #272c47;
+  --surface-color: #f7f8fa;
+  --text-color: #1a1a1a;
+  --muted-text-color: #5c6570;
+  --border-color: #d9dee7;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
