@@ -75,8 +75,25 @@
 }
 
 .accounts .inDate .inDateButton {
-    background: var(--button-primary);
-    color: var(--btn-text-color);
+    background: transparent;
+    color: var(--sidebar-background, #152c47);
+    border: 0;
+    border-radius: 0;
+    padding: 4px 8px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1;
+    box-shadow: none;
+}
+
+.accounts .inDate .inDateButton:not(:disabled):hover {
+    background: transparent;
+    color: var(--sidebar-background, #152c47);
+}
+
+.accounts .inDate>input[type="text"] {
+    padding-right: 36px;
+    box-sizing: border-box;
 }
 
 @media (max-width: 900px) {
@@ -117,13 +134,39 @@
 .accounts .rs-expenses-summary-tile strong {
     color: #152c47;
 }
+
 @media (max-width: 1100px) {
-  .accounts .accountsFields > label, .accounts .accountsRange > label, .accounts .rs-expenses-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
-  .accounts .rs-expenses-scroll { overflow-x: auto; }
-  .accounts .accountsTotals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
-  .accounts .inDate { min-width: 0; max-width: 100%; }
+
+    .accounts .accountsFields>label,
+    .accounts .accountsRange>label,
+    .accounts .rs-expenses-card {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .accounts .rs-expenses-scroll {
+        overflow-x: auto;
+    }
+
+    .accounts .accountsTotals {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    }
+
+    .accounts .inDate {
+        min-width: 0;
+        max-width: 100%;
+    }
 }
+
 @media (max-width: 650px) {
-  .accounts .accountsFields, .accounts .accountsRange { grid-template-columns: minmax(0, 1fr); }
-  .accounts .accountsFilter { width: 100%; }
+
+    .accounts .accountsFields,
+    .accounts .accountsRange {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .accounts .accountsFilter {
+        width: 100%;
+    }
 }

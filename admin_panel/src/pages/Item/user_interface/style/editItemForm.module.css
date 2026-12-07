@@ -15,13 +15,13 @@
   margin-bottom: 50px;
   /* Added by pratap sahu on 04-11-2023 Rreason To set height */
   /* modified by pratap sahu on 09-11-202 */
-  /* height: 86.5vh; */
-  height: 80.5vh;
-  overflow: scroll;
+  /* height: auto; */
+  height: auto;
+  overflow: visible;
   /* End of code by pratap sahu on 04-11-2023  */
 }
 
-.titleContainer{
+.titleContainer {
   display: flex;
   justify-content: center;
 }
@@ -33,6 +33,7 @@
   font-weight: var(--font-weight-bold);
   text-align: center;
 }
+
 .categorySection {
   min-height: auto;
   background-color: transparent;
@@ -50,14 +51,15 @@
   /* End of code by pratap sahu on 04-11-2023  */
 }
 
-.sectionInsideForm{
-    /* margin-top: 30px; */
-    background-color: var(--primary-soft);
-    padding: 10px;
-    border-radius: var(--radius-sm);
-    box-shadow:
-      var(--ds-shadow-raised,0 1px 2px 0 rgba(9,30,66,.25));
+.sectionInsideForm {
+  /* margin-top: 30px; */
+  background-color: var(--primary-soft);
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  box-shadow:
+    var(--ds-shadow-raised, 0 1px 2px 0 rgba(9, 30, 66, .25));
 }
+
 .inputContainer {
   display: flex;
   flex-direction: column;
@@ -70,7 +72,7 @@
   /* margin-top: 5px; */
 }
 
-.priceInput{
+.priceInput {
   margin-top: 3px;
 }
 
@@ -88,11 +90,12 @@
   background-color: var(--background-color);
 }
 
-.categoryImageContainer{
+.categoryImageContainer {
   width: 200px;
 }
-.categoryImage{
-  border-radius:var(--radius-sm);
+
+.categoryImage {
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
 }
 
@@ -116,13 +119,14 @@
   padding: 5px 20px;
   transition: all 0.3s;
   font-size: var(--font-size-lg);
-  width:100px;
+  width: 100px;
   margin-top: 10px;
   text-align: center;
 }
+
 .backButton:hover {
   cursor: pointer;
-  background-color:var(--muted-text-color);
+  background-color: var(--muted-text-color);
 }
 
 .cancelButton {
@@ -133,13 +137,14 @@
   padding: 5px 20px;
   transition: all 0.3s;
   font-size: var(--font-size-lg);
-  width:100px;
+  width: 100px;
   margin-top: 10px;
   text-align: center;
 }
+
 .cancelButton:hover {
   cursor: pointer;
-  background-color:var(--muted-text-color);
+  background-color: var(--muted-text-color);
 }
 
 .proceedButton {
@@ -149,19 +154,21 @@
   padding: 5px 20px;
   transition: all 0.3s;
   font-size: var(--font-size-lg);
-  width:100px;
+  width: 100px;
   margin-top: 10px;
   text-align: center;
 }
+
 .proceedButton:hover {
   cursor: pointer;
   background-color: var(--success-color);
 }
 
-.mendatoryField{
-  color:red;
+.mendatoryField {
+  color: red;
 }
-.optionalField{
+
+.optionalField {
   visibility: hidden;
 }
 
@@ -179,6 +186,7 @@
     --common-column-min-width: 15%;
     --common-column-display: unset;
   }
+
   .categorySection {
     padding: 20px 40px;
   }
@@ -190,15 +198,19 @@
     --common-column-min-width: 15%;
     --common-column-display: unset;
   }
+
   .categorySection {
     padding: 20px 20px;
   }
+
   .inputLabel {
     width: 250px;
   }
+
   .textInputBox {
     width: 200px;
   }
+
   .inputErrorArea {
     margin-left: 250px;
     width: 200px;
@@ -212,18 +224,22 @@
     --common-column-display: unset;
     /* min-height: 82vh; */
     /* modified by pratap sahu on 08-11-2023 */
-    margin-bottom: -20%;
+    margin-bottom: 0;
   }
+
   .categorySection {
     padding: 20px 20px;
     /* margin-bottom: 11vh; */
   }
+
   .inputLabel {
     width: 300px;
   }
+
   .textInputBox {
     width: 200px;
   }
+
   .inputErrorArea {
     margin-left: 300px;
     width: 200px;
@@ -237,15 +253,19 @@
     --common-column-display: unset;
     /* margin-bottom: 11vh; */
   }
+
   .categorySection {
     margin-bottom: 20px;
   }
+
   .inputLabel {
     width: 250px;
   }
+
   .textInputBox {
     width: 200px;
   }
+
   .inputErrorArea {
     margin-left: 250px;
     width: 200px;
@@ -254,7 +274,7 @@
 
 @media screen and (max-width: 610px) {
 
-  .inputCheck{
+  .inputCheck {
     margin-left: 10px;
   }
 
@@ -263,23 +283,28 @@
     --common-column-min-width: 15%;
     --common-column-display: unset;
   }
+
   .inputArea {
     flex-direction: column;
   }
+
   .inputLabel {
     align-self: flex-start;
     width: 400px;
   }
+
   .textInputBox {
     align-self: flex-start;
     width: 100%;
   }
+
   .inputErrorArea {
     margin-left: 0px;
     width: 100%;
     margin-right: 0px;
   }
-  .categoryImageContainer{
+
+  .categoryImageContainer {
     margin-right: auto;
     margin-left: 0;
   }
@@ -292,50 +317,62 @@
     --common-column-min-width: 15%;
     --common-column-display: unset;
   }
+
   .inputArea {
     flex-direction: column;
   }
+
   .inputLabel {
     width: 300px;
     align-self: flex-start;
   }
+
   .textInputBox {
     align-self: flex-start;
     width: 100%;
   }
-  .proceedButton,.cancelButton,.backButton{
-    width:90px;
+
+  .proceedButton,
+  .cancelButton,
+  .backButton {
+    width: 90px;
     font-size: 17px;
-    padding:3px 3px;
+    padding: 3px 3px;
   }
 }
+
 @media screen and (max-width: 400px) {
   .container {
     --common-column-width: 15%;
     --common-column-min-width: 15%;
     --common-column-display: unset;
-      /* Added by pratap sahu on 08-11-2023 Rreason To set height */
-    height: 86.5vh;
-    margin-bottom: -20%;
-     /* End of code by pratap sahu on 08-11-2023  */
-}
+    /* Added by pratap sahu on 08-11-2023 Rreason To set height */
+    height: auto;
+    margin-bottom: 0;
+    /* End of code by pratap sahu on 08-11-2023  */
+  }
+
   .inputArea {
     flex-direction: column;
   }
+
   .inputLabel {
     width: 250px;
     align-self: flex-start;
   }
+
   .textInputBox {
     align-self: flex-start;
     width: 100%;
   }
+
   .inputErrorArea {
     margin-left: 0px;
     width: 90%;
     margin-right: 0px;
   }
 }
+
 /* erp-skin */
 .pageTitle {
   text-align: left;
@@ -344,11 +381,15 @@
   letter-spacing: 0;
   color: var(--text-color);
 }
-.pageTitleContainer, .titleContainer {
+
+.pageTitleContainer,
+.titleContainer {
   justify-content: flex-start;
   margin: 16px 20px 8px;
 }
-.textInputBox, .textInputBox2 {
+
+.textInputBox,
+.textInputBox2 {
   height: 36px;
   border: 1px solid var(--border-color) !important;
   border-radius: 8px;
@@ -358,12 +399,16 @@
   box-sizing: border-box;
   color: var(--text-color);
 }
-.textInputBox:focus, .textInputBox2:focus {
+
+.textInputBox:focus,
+.textInputBox2:focus {
   border-color: var(--primary-color) !important;
   outline: none;
   box-shadow: 0 0 0 3px rgba(28, 175, 190, 0.16);
 }
-.proceedButton, .primaryButton {
+
+.proceedButton,
+.primaryButton {
   background: var(--primary-color);
   color: #fff;
   font-size: 14px;
@@ -376,7 +421,9 @@
   min-width: 96px;
   box-shadow: none;
 }
-.backButton, .cancelButton {
+
+.backButton,
+.cancelButton {
   background: #fff;
   color: var(--text-color);
   border: 1px solid var(--border-color);
@@ -389,6 +436,7 @@
   width: auto;
   min-width: 88px;
 }
+
 .secondaryButton {
   background: #fff;
   color: var(--error-color);
@@ -397,15 +445,18 @@
   font-weight: 600;
   border-radius: 8px;
 }
+
 .sectionInsideForm {
   background: #fff;
   border: 1px solid var(--border-color);
   box-shadow: none;
 }
+
 .tableData {
   box-shadow: none;
   border-bottom: 1px solid var(--border-color);
 }
+
 .commonColumnTitle {
   font-size: 12px;
   font-weight: 600;
@@ -413,17 +464,25 @@
   text-transform: uppercase;
   color: var(--muted-text-color);
 }
+
 .inputErrorArea {
   color: var(--error-color);
   font-size: 12px;
 }
 
-.menuListSection, .categoryListSection, .orderListSection, .ratingListSection {
+.menuListSection,
+.categoryListSection,
+.orderListSection,
+.ratingListSection {
   width: auto;
   max-width: none;
   margin: 0 20px 24px;
 }
-.menuSection, .categorySection, .settingSection, .footerSection {
+
+.menuSection,
+.categorySection,
+.settingSection,
+.footerSection {
   width: min(760px, calc(100% - 40px));
   margin: 0 auto 24px;
   padding: 24px 28px;
@@ -431,6 +490,43 @@
   background: #fff;
   box-sizing: border-box;
 }
+
 .container {
   background: var(--surface-color);
+}
+
+/* Keep the shared Item editor in normal document flow on every screen. */
+.container {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  margin-bottom: 0;
+  display: flow-root;
+}
+
+@media screen and (max-width: 770px) {
+  .categorySection {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .inputLabel,
+  .categoryImageContainer,
+  .inputErrorArea {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .actionContainer {
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    padding-bottom: 8px;
+  }
+
+  .actionContainer>div {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
 }
