@@ -172,8 +172,8 @@ function App() {
               <Route path="/OrderItemReport" element={allow('report', <OrderItemReport />)} />
               <Route path="/CustomerReport" element={allow('report', <CustomerReport />)} />
               <Route path="/QRcode" element={requireLogin(<QRCode />)} />
-              <Route path="/BannerOffer" element={allow('discount', <BannerOffer />)} />
-              <Route path="/BannerOfferItem" element={allow('discount', <BannerOfferItem />)} />
+              <Route path="/BannerOffer" element={allow('offer', <BannerOffer />)} />
+              <Route path="/BannerOfferItem" element={allow('offer', <BannerOfferItem />)} />
               <Route path="/Menu" element={requireLogin(<Menu />)} />
               <Route path="/MenuForm" element={requireLogin(<MenuForm />)} />
               <Route path="/Category" element={requireLogin(<Category />)} />
@@ -209,7 +209,7 @@ function App() {
               />
               <Route path="/ReservationForm" element={allow('reservation', <ReservationForm />)} />
               <Route path="/ReservationList" element={allow('reservation', <ReservationList />)} />
-              <Route path="/OfferItem" element={allow('discount', <OfferItem />)} />
+              <Route path="/OfferItem" element={allow('offer', <OfferItem />)} />
               <Route path="/Expenses" element={allow('expense', <Expenses />)} />
               <Route path="/CashHandover" element={allow('cash_handover', <CashHandover />)} />
               <Route path="/Workforce" element={allow('staff', <Workforce />)} />

@@ -11,6 +11,8 @@ const ALIASES = {
   report: 'report',
   'customer rating and feedback': 'rating',
   discount: 'discount',
+  'order discount': 'discount',
+  offer: 'offer',
   reservation: 'reservation',
   'payment gateway': 'payment',
   'loyality point': 'loyalty',

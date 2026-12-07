@@ -22,7 +22,7 @@ const groups = [
       ['Menus', '/Menu', 'menu', FiBookOpen],
       ['Categories', '/Category', 'menu', FiTag],
       ['Items', '/Item', 'menu', FiBox],
-      ['Offers', '/BannerOffer', 'discount', FiPercent],
+      ['Offers', '/BannerOffer', 'offer', FiPercent],
     ]
   },
   {

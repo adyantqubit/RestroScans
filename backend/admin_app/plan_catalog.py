@@ -5,22 +5,27 @@ of a plan, so editing a plan changes every restaurant on that plan. A restaurant
 stores only its plan name, plus any extra features added for that restaurant alone.
 """
 
-STARTER = ('menu', 'whatsapp', 'social', 'admin')
+STARTER = ('menu', 'whatsapp', 'social', 'admin', 'offer')
 DELIGHTFUL = STARTER + ('order', 'order_cancel', 'report', 'rating', 'discount')
 YUMMY = DELIGHTFUL + ('reservation', 'payment', 'loyalty')
 DELICIOUS = YUMMY + ('staff', 'expense', 'account', 'bulk_messaging', 'cash_handover')
 
+# Offer and discount are different.
+# An offer changes the item price on the menu: ₹100 at 20% off is shown and
+# ordered at ₹80. A discount is an extra reduction the restaurant applies on
+# an order after that order has been placed.
 # code, label shown in Django admin.
 FEATURES = (
     ('menu', 'menu see/scan qr code to see menu'),
     ('whatsapp', 'whatsapp chat icon'),
     ('social', 'show social media icons'),
     ('admin', 'admin panel'),
+    ('offer', 'offer'),
     ('order', 'order'),
     ('order_cancel', 'order cancel'),
     ('report', 'report'),
     ('rating', 'customer rating and feedback'),
-    ('discount', 'discount'),
+    ('discount', 'order discount'),
     ('reservation', 'reservation'),
     ('payment', 'payment gateway'),
     ('loyalty', 'loyality point'),
@@ -123,8 +128,9 @@ PATH_FEATURE = {
     'social-links': 'social',
 }
 
-# Offer banners are the discount feature. Reads stay available so the menu and
-# order desk still load; they come back empty when the plan has no discount.
+# Item offers (the banner and the reduced menu price). Reads stay available so
+# the menu and order desk still load; they come back empty when offer is off.
+# The extra discount on a placed order is the separate discount feature.
 OFFER_SEGMENTS = {
     'offer-details',
     'offer-items-details',
@@ -326,7 +332,7 @@ def required_feature(path, method='GET'):
     if segment in OFFER_SEGMENTS:
         if method in ('GET', 'HEAD', 'OPTIONS'):
             return ''
-        return 'discount'
+        return 'offer'
     return PATH_FEATURE.get(segment, '')
 
 
@@ -363,7 +369,7 @@ def plan_denied(request):
     """403 response when this restaurant's plan does not include the API, else None.
 
     Offer reads return an empty payload instead of 403 so the menu and order desk
-    keep loading on plans that do not include discount.
+    keep loading on a plan that does not include offer banners.
     """
     path = getattr(request, 'path_info', '') or ''
     method = getattr(request, 'method', 'GET') or 'GET'
@@ -375,7 +381,7 @@ def plan_denied(request):
         )
     if method in ('GET', 'HEAD') and _segment(path) in OFFER_SEGMENTS:
         codes = codes_for_request(request)
-        if codes is not None and 'discount' not in codes:
+        if codes is not None and 'offer' not in codes:
             return _empty_offers()
     needed = required_feature(path, method)
     if not needed:
@@ -397,7 +403,11 @@ def _copied(data):
 
 
 def order_write_data(request, data):
-    """Drop discount and loyalty fields the plan does not include. Block a cancel the plan does not include."""
+    """Drop the extra order discount and loyalty when the plan does not include them.
+
+    Item offer prices are already in the line total. This only removes the
+    further discount a restaurant can apply after the order is placed.
+    """
     codes = codes_for_request(request)
     if codes is None:
         return data, None

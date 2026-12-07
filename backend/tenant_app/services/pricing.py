@@ -10,7 +10,9 @@ def money(value):
 
 
 def parse_discount(raw):
-    """Offer.discount is free text (e.g. "10" or "10%"). Anything unparsable is no discount.
+    """Percent off an offered item, not the extra discount on a placed order.
+
+    Offer.discount is free text (e.g. "10" or "10%"). Anything unparsable is no offer.
 
     A banner cannot take more than the whole line, so values above 100 count as 100.
     """

@@ -4,6 +4,7 @@ import json
 import os
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 import django
 
@@ -53,20 +54,30 @@ class PlanCatalogTests(unittest.TestCase):
         self.assertEqual(required_feature(request.path_info), '')
         self.assertIsNone(plan_denied(request))
 
-    def test_offer_reads_are_empty_and_offer_writes_are_refused_without_discount(self):
+    def test_starter_includes_offer_banners_and_a_plan_without_them_is_blocked(self):
+        self.assertIn('offer', STARTER)
+        self.assertNotIn('discount', STARTER)
         request = restaurant()
-        request.method = 'GET'
         request.path_info = '/api/v1/offer-details/'
         self.assertEqual(required_feature(request.path_info, 'GET'), '')
-        empty = plan_denied(request)
+        self.assertEqual(required_feature(request.path_info, 'POST'), 'offer')
+
+        request.method = 'POST'
+        with mock.patch('admin_app.plan_catalog.codes_for_request', return_value=list(STARTER)):
+            self.assertIsNone(plan_denied(request))
+
+        without_offer = [code for code in STARTER if code != 'offer']
+        request.method = 'GET'
+        with mock.patch('admin_app.plan_catalog.codes_for_request', return_value=without_offer):
+            empty = plan_denied(request)
         self.assertEqual(empty.status_code, 200)
         body = json.loads(empty.content)
         self.assertEqual(body['offerBanner'], [])
         self.assertEqual(body['offerItemList'], [])
 
         request.method = 'POST'
-        self.assertEqual(required_feature(request.path_info, 'POST'), 'discount')
-        denied = plan_denied(request)
+        with mock.patch('admin_app.plan_catalog.codes_for_request', return_value=without_offer):
+            denied = plan_denied(request)
         self.assertEqual(denied.status_code, 403)
 
     def test_login_lockout_counts_failures_for_one_account(self):
@@ -96,6 +107,7 @@ class PlanCatalogTests(unittest.TestCase):
 
     def test_no_plan_is_the_starter_set(self):
         self.assertIn('menu', STARTER)
+        self.assertIn('offer', STARTER)
         self.assertNotIn('order', STARTER)
 
 
