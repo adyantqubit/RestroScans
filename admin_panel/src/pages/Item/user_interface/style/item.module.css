@@ -649,3 +649,15 @@
 .container {
   background: var(--surface-color);
 }
+
+/* Shared Items table for Admin and Staff: one aligned 10-column grid. */
+@media (max-width: 1100px) {
+  :global(.workspace) .itemListSection { min-width: 0; max-width: 100%; overflow: visible; }
+  :global(.workspace) .itemListSection .tableContainer { width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin: 0; padding: 0; overflow-x: auto !important; box-sizing: border-box; }
+  :global(.workspace) .itemListSection .tableContainer .table { width: 1200px; min-width: 1200px; max-width: none; }
+  :global(.workspace) .itemListSection .tableContainer .table .tableHeadingContainer,
+  :global(.workspace) .itemListSection .tableContainer .table .tableData { display: grid !important; gap: 0 !important; grid-template-columns: 80px 100px 190px 150px 100px 100px 100px 110px 130px 140px; width: 100% !important; min-width: 0 !important; max-width: none !important; padding: 0 !important; box-sizing: border-box; }
+  :global(.workspace) .itemListSection .tableContainer .table .tableDataContainer { width: 100%; min-width: 0; padding: 0; overflow: visible; }
+  :global(.workspace) .itemListSection .tableContainer .table .tableHeadingContainer > *,
+  :global(.workspace) .itemListSection .tableContainer .table .tableData > * { min-width: 0 !important; width: auto !important; max-width: none !important; height: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+}

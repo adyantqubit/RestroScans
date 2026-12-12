@@ -213,7 +213,12 @@ function App() {
               <Route path="/Expenses" element={allow('expense', <Expenses />)} />
               <Route path="/CashHandover" element={allow('cash_handover', <CashHandover />)} />
               <Route path="/Workforce" element={allow('staff', <Workforce />)} />
-              <Route path="/Accounts" element={allow('account', <Accounts />)} />
+              {/* <Route path="/Accounts" element={allow('account', <Accounts />)} /> */}
+              <Route path="/Accounts" element={allow('account', <Navigate to="/Accounts/Summary" replace />)} />
+              <Route path="/Accounts/Summary" element={allow('account', <Accounts section="summary" />)} />
+              <Route path="/Accounts/Ledger" element={allow('account', <Accounts section="ledger" />)} />
+              <Route path="/Accounts/OtherReceipt" element={allow('account', <Accounts section="moneyIn" />)} />
+              <Route path="/Accounts/MoneyIn" element={allow('account', <Navigate to="/Accounts/OtherReceipt" replace />)} />
             </Routes>
           </Suspense>
         </Header>

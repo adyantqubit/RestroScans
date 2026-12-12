@@ -1,8 +1,8 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   FiHome, FiAlignLeft, FiAward, FiBarChart2, FiBell, FiBookOpen, FiBox,
-  FiCalendar, FiClipboard, FiCreditCard, FiDollarSign, FiGrid,
+  FiCalendar, FiChevronDown, FiChevronRight, FiClipboard, FiCreditCard, FiDollarSign, FiGrid,
   FiMaximize, FiPercent, FiSend, FiSettings, FiShare2, FiStar, FiTag, FiUsers,
 } from 'react-icons/fi';
 import style from './sidebar.module.css';
@@ -53,7 +53,21 @@ const groups = [
   },
 ];
 
+const accountLinks = [
+  ['Account Summary', '/Accounts/Summary'],
+  ['Ledger', '/Accounts/Ledger'],
+  ['Other Receipt', '/Accounts/OtherReceipt'],
+];
+
 export default function WorkspaceNav({ onNavigate }) {
+  const { pathname } = useLocation();
+  const accountsActive = /^\/Accounts(?:\/|$)/i.test(pathname);
+  const [accountsOpen, setAccountsOpen] = useState(accountsActive);
+
+  useEffect(() => {
+    if (accountsActive) setAccountsOpen(true);
+  }, [pathname, accountsActive]);
+
   const handleNavigate = () => {
     localStorage.setItem('globalPageIndex', '1');
     localStorage.setItem('listPerPage', '10');
@@ -74,7 +88,33 @@ export default function WorkspaceNav({ onNavigate }) {
         if (!links.length) return null;
         return <div key={group.label}>
           <div className={style.navLabel}>{group.label}</div>
-          {links.map(([label, to, , Icon]) => (
+          {links.map(([label, to, , Icon]) => to === '/Accounts' ? (
+            <div key={to}>
+              <button
+                type="button"
+                className={`${accountsActive ? style.navLinkActive : style.navLink} ${style.navToggle}`}
+                aria-expanded={accountsOpen}
+                onClick={() => setAccountsOpen(open => !open)}
+              >
+                <Icon className={style.navIcon} />
+                <span>{label}</span>
+                {accountsOpen ? <FiChevronDown className={style.navChevron} aria-hidden="true" /> : <FiChevronRight className={style.navChevron} aria-hidden="true" />}
+              </button>
+              {accountsOpen && <div className={style.navChildren}>
+                {accountLinks.map(([childLabel, childPath]) => (
+                  <NavLink
+                    key={childPath}
+                    to={childPath}
+                    end
+                    onClick={handleNavigate}
+                    className={({ isActive }) => isActive ? style.navLinkActive : style.navLink}
+                  >
+                    <span>{childLabel}</span>
+                  </NavLink>
+                ))}
+              </div>}
+            </div>
+          ) : (
             <NavLink
               key={to}
               to={to}

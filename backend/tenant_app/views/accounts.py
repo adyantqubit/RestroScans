@@ -234,6 +234,8 @@ class AccountsAPI(APIView):
             ],
             'receipts': period['receipt_rows'],
             'ledger': ledger,
+            'ledger_movements': _ledger_movements(opening['lines'], period['lines']),
+            'pending_orders': _pending_orders(end),
         })
 
     def post(self, request):
@@ -260,7 +262,7 @@ class AccountsAPI(APIView):
 
 
 def _movement(start=None, end=None, before=None):
-    orders = Order.objects.filter(payment_status__in=SETTLED).exclude(order_status='Cancelled')
+    orders = Order.objects.select_related("customer_id").filter(payment_status__in=SETTLED).exclude(order_status='Cancelled')
     receipts = AccountReceipt.objects.all()
     expenses = RestaurantExpense.objects.select_related('category')
     salaries = StaffSalaryPayment.objects.select_related('payroll__employee')
@@ -290,28 +292,29 @@ def _movement(start=None, end=None, before=None):
     for order in orders.iterator():
         amount = money(order.final_amount)
         _add(order_modes, order.payment_mode, amount)
-        if before is None:
-            lines.append({
-                'date': order.date.date().isoformat(),
-                'particular': order.order_id,
-                'account': 'Money in',
-                'cash': is_cash(order.payment_mode),
-                'amount': amount,
-                'direction': 'in',
-            })
+        lines.append({
+            'date': order.date.date().isoformat(),
+            'particular': order.order_id,
+            'account': 'Money in',
+            'cash': is_cash(order.payment_mode),
+            'mode': order.payment_mode or 'Cash', 'kind': 'order', 'party': str(order.customer_id_id), 'party_label': f'{order.customer_id.name or order.customer_name or "Customer"} ({order.customer_id.contact_number})',
+            'amount': amount,
+            'direction': 'in',
+        })
     for receipt in receipts.iterator():
         amount = money(receipt.amount)
         _add(receipt_modes, receipt.payment_mode, amount)
         if before is None:
             receipt_rows.append(_receipt_row(receipt))
-            lines.append({
-                'date': receipt.received_on.isoformat(),
-                'particular': f'{receipt.source}: {receipt.particular}',
-                'account': 'Money in',
-                'cash': is_cash(receipt.payment_mode),
-                'amount': amount,
-                'direction': 'in',
-            })
+        lines.append({
+            'date': receipt.received_on.isoformat(),
+            'particular': f'{receipt.source}: {receipt.particular}',
+            'account': 'Money in',
+            'cash': is_cash(receipt.payment_mode),
+            'mode': receipt.payment_mode or 'Cash', 'kind': 'receipt', 'party': '',
+            'amount': amount,
+            'direction': 'in',
+        })
     for expense in expenses.iterator():
         amount = money(expense.amount)
         _add(expense_modes, expense.payment_type, amount)
@@ -322,38 +325,39 @@ def _movement(start=None, end=None, before=None):
         if before is None:
             head = expense.category.name if expense.category_id else 'Expense'
             heads[head] = heads.get(head, ZERO) + amount
-            lines.append({
-                'date': expense.expense_date.isoformat(),
-                'particular': expense.name,
-                'account': 'Indirect expense' if expense.expense_nature == 'Indirect' else 'Direct expense',
-                'cash': is_cash(expense.payment_type),
-                'amount': amount,
-                'direction': 'out',
-            })
+        lines.append({
+            'date': expense.expense_date.isoformat(),
+            'particular': expense.name,
+            'account': 'Indirect expense' if expense.expense_nature == 'Indirect' else 'Direct expense',
+            'cash': is_cash(expense.payment_type),
+            'mode': expense.payment_type or 'Cash', 'kind': 'expense', 'party': expense.party_name.strip().casefold(), 'party_label': expense.party_name.strip(),
+            'amount': amount,
+            'direction': 'out',
+        })
     for payment in salaries.iterator():
         amount = money(payment.amount)
         _add(salary_modes, payment.payment_mode, amount)
-        if before is None:
-            lines.append({
-                'date': payment.payment_date.isoformat(),
-                'particular': payment.payroll.employee.name,
-                'account': 'Salary',
-                'cash': is_cash(payment.payment_mode),
-                'amount': amount,
-                'direction': 'out',
-            })
+        lines.append({
+            'date': payment.payment_date.isoformat(),
+            'particular': payment.payroll.employee.name,
+            'account': 'Salary',
+            'cash': is_cash(payment.payment_mode),
+            'mode': payment.payment_mode or 'Cash', 'kind': 'salary', 'party': str(payment.payroll.employee_id), 'party_label': payment.payroll.employee.name,
+            'amount': amount,
+            'direction': 'out',
+        })
     for advance in advances.iterator():
         amount = money(advance.amount)
         advance_total += amount
-        if before is None:
-            lines.append({
-                'date': advance.date.isoformat(),
-                'particular': advance.employee.name,
-                'account': 'Salary advance',
-                'cash': True,
-                'amount': amount,
-                'direction': 'out',
-            })
+        lines.append({
+            'date': advance.date.isoformat(),
+            'particular': advance.employee.name,
+            'account': 'Salary advance',
+            'cash': True,
+            'mode': 'Cash (assumed)', 'kind': 'advance', 'party': str(advance.employee_id), 'party_label': advance.employee.name,
+            'amount': amount,
+            'direction': 'out',
+        })
     return {
         'orders': order_modes,
         'receipts': receipt_modes,
@@ -367,3 +371,25 @@ def _movement(start=None, end=None, before=None):
         'lines': lines,
         'receipt_rows': receipt_rows,
     }
+
+
+def _ledger_movements(opening, period):
+    # Aggregate historical movements by the same dimensions used by ledger filters.
+    grouped = {}
+    for row in opening:
+        key = (row['kind'], row.get('party', ''), row['mode'], row['account'], row['direction'])
+        if key not in grouped:
+            grouped[key] = {**row, 'amount': ZERO}
+        grouped[key]['amount'] += row['amount']
+    def serialize(row):
+        return {**row, 'amount': as_number(row['amount'])}
+    return {'opening': [serialize(row) for row in grouped.values()],
+            'period': [serialize(row) for row in sorted(period, key=lambda r: (r['date'], r['account'], r['particular']))]}
+
+
+def _pending_orders(end):
+    # Pending orders are not necessarily agreed credit sales. Never include them in cash books.
+    orders = Order.objects.select_related('customer_id').filter(payment_status='Pending', date__date__lte=end).exclude(order_status='Cancelled')
+    return [{'date': timezone.localtime(o.date).date().isoformat(), 'particular': o.order_id,
+             'party': str(o.customer_id_id), 'party_label': f'{o.customer_id.name or o.customer_name or "Customer"} ({o.customer_id.contact_number})',
+             'amount': as_number(o.final_amount), 'status': o.order_status} for o in orders.order_by('date', 'pk')]

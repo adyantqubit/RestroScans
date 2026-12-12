@@ -26,12 +26,14 @@
   Added by - Ashish Dewangan on 17-06-2023
   Reason - To change color of antd search box button
 */
-.ant-input-search >.ant-input-group >.ant-input-group-addon:last-child .ant-input-search-button{
+.ant-input-search>.ant-input-group>.ant-input-group-addon:last-child .ant-input-search-button {
   background-color: var(--primary-color);
 }
-.ant-input-search >.ant-input-group >.ant-input-group-addon:last-child .ant-input-search-button:hover{
+
+.ant-input-search>.ant-input-group>.ant-input-group-addon:last-child .ant-input-search-button:hover {
   background-color: var(--primary-color);
 }
+
 /* 
   End of code addition by - Ashish Dewangan on 17-06-2023
   Reason - To change color of antd search box button
@@ -40,58 +42,58 @@
 body {
   -webkit-tap-highlight-color: transparent;
 
-  width: 100vw;
-  height: 100vw;
+  width: 100%;
+  height: auto;
+  min-height: 100%;
   margin: 0;
   padding: 0;
-  display: unset;
+  display: block;
   font-family: var(--font-family);
   background-color: var(--page-background-color);
   color: var(--text-color);
   /* letter-spacing: 1.2px; */
   font-size: var(--font-size-md);
 }
+
 /* Added by Rohan Kansari - 25/6/23 
    Reason- To manage sidebar drawer  */
-.EZDrawer__overlay{
+.EZDrawer__overlay {
   background: unset !important;
 }
 
-.EZDrawer__container
-{ top:unset !important;
-/* Added by ROhan kansari - 28/6/23 */
+.EZDrawer__container {
+  top: unset !important;
+  /* Added by ROhan kansari - 28/6/23 */
   height: 89vh !important;
   overflow: scroll !important;
 }
 
-.EZDrawer__container::-webkit-scrollbar-track
-{
-	-webkit-box-shadow: inset 0 0 2px rgba(0,0,0,0.3);
-	background-color: transparent;
+.EZDrawer__container::-webkit-scrollbar-track {
+  -webkit-box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.3);
+  background-color: transparent;
 }
 
-.EZDrawer__container::-webkit-scrollbar
-{
-	width: 10px;
-	background-color: transparent;
+.EZDrawer__container::-webkit-scrollbar {
+  width: 10px;
+  background-color: transparent;
 }
 
-.EZDrawer__container::-webkit-scrollbar-thumb
-{
-    /* Added by ROhan kansari - 28/6/23 */
+.EZDrawer__container::-webkit-scrollbar-thumb {
+  /* Added by ROhan kansari - 28/6/23 */
   /* Modification and addition by Om Shrivastava on 08-07-23
   Reason : Change the color  */
-	/* background-color: #43475c; */
-	background-color: #c5ced8;
-/* End of addition by Om Shrivastava on 08-07-23 */
-	/* border: 1px solid white; */
+  /* background-color: #43475c; */
+  background-color: #c5ced8;
+  /* End of addition by Om Shrivastava on 08-07-23 */
+  /* border: 1px solid white; */
 }
 
 /* Added by Yuvraj Sahu on 07-08-2023
 Reason - to design date border */
-.react-date-picker__wrapper{
+.react-date-picker__wrapper {
   border-radius: var(--radius-sm) !important;
 }
+
 /* End of addition by Yuvraj Sahu on 07-08-2023 */
 
 
@@ -140,7 +142,7 @@ Reason - to design date border */
   right: 5px !important;
 }
 
-div > hr {
+div>hr {
   display: none;
 }
 
@@ -152,19 +154,22 @@ div > hr {
   -webkit-animation-name: run;
   -webkit-animation-duration: 5s;
 
-/* Added by Om Shrivastava on 09-06-23
+  /* Added by Om Shrivastava on 09-06-23
 Reason : When popup is shown than its overlap in header page */
   z-index: 9999;
   margin-top: 2%;
   /* End of addition by Om Shrivastava on 09-06-23 */
 }
+
 @-webkit-keyframes run {
   0% {
     left: 0;
   }
+
   50% {
     left: calc(100% - 100px);
   }
+
   100% {
     left: 0;
   }
@@ -215,15 +220,18 @@ Reason : When popup is shown than its overlap in header page */
 .box select option {
   padding: 30px;
 }
+
 /* Addition by Om Shrivastava on 05-10-23
 Reason : Set the designing of the multiselect dropdown */
-.rmsc{
+.rmsc {
   width: 200px;
 }
+
 /* End of addition by Om Shrivastava on 05-10-23
 Reason : Set the designing of the multiselect dropdown */
 
 @media screen and (max-width: 798px) {
+
   /* .ant-popconfirm .ant-popconfirm-inner-content {
     margin-top: 8rem !important;
   } */
@@ -231,16 +239,16 @@ Reason : Set the designing of the multiselect dropdown */
     padding: 0 !important;
   }
 }
+
 @media screen and (max-width: 767px) {
   :root {
     --heading-font-size: var(--font-size-lg);
     --label-font-size: var(--font-size-sm);
   }
 
-  .EZDrawer__container
-{ 
-  height: 87vh !important;
-}
+  .EZDrawer__container {
+    height: 87vh !important;
+  }
 
 }
 
@@ -249,19 +257,21 @@ Reason : Set the designing of the multiselect dropdown */
 @media screen and (max-width: 500px) {
 
 
-  .EZDrawer__container
-{ 
-  height: 75vh !important;
-}
-/* Addition by Om Shrivastava on 05-10-23
+  .EZDrawer__container {
+    height: 75vh !important;
+  }
+
+  /* Addition by Om Shrivastava on 05-10-23
 Reason : Set the designing of the multiselect dropdown */
-.rmsc{
-  width: 200px;
-  margin-right: 25%;
-}
-/* End of addition by Om Shrivastava on 05-10-23
+  .rmsc {
+    width: 200px;
+    margin-right: 25%;
+  }
+
+  /* End of addition by Om Shrivastava on 05-10-23
 Reason : Set the designing of the multiselect dropdown */
 }
+
 /* End of code- Rohan kansari 30/6/2023
 
 /* Added by- Suman sahu On 24/05/2023
@@ -270,25 +280,28 @@ Reason : Set the designing of the multiselect dropdown */
   background-color: var(--sidebar-color);
   padding: 1rem;
 }
+
 .ant-popover .ant-popover-arrow:before {
   background-color: var(--sidebar-color);
 }
+
 .ant-popconfirm .ant-popconfirm-message-title {
   color: var(--on-color);
 }
-.ant-popconfirm
-  .ant-popconfirm-message
-  > .ant-popconfirm-message-icon
-  .anticon {
+
+.ant-popconfirm .ant-popconfirm-message>.ant-popconfirm-message-icon .anticon {
   display: none;
 }
+
 .ant-btn-primary {
   background-color: var(--highlight-color);
   color: var(--primary-bg-color);
 }
-.ant-popconfirm .ant-popconfirm-message .ant-popconfirm-title{
+
+.ant-popconfirm .ant-popconfirm-message .ant-popconfirm-title {
   color: var(--on-color) !important;
 }
+
 /* end of addition by- Suman sahu On 24/05/2023 */
 
 /* added by - Suman sahu On 09/06/2023
@@ -297,16 +310,18 @@ Reason : Set the designing of the multiselect dropdown */
   padding: 10px 10px !important;
   /* Added by Yuvraj Sahu on 22-06-2023
   Reason - to remove shadow of modal */
-  box-shadow: unset !important ;
+  box-shadow: unset !important;
   /* End of addition by yuvraj Sahu on 22-06-2023 */
 }
+
 /* end of addition On 09/06/2023 */
 
 
-:where(.css-dev-only-do-not-override-15rg2km).ant-popover .ant-popover-inner{
+:where(.css-dev-only-do-not-override-15rg2km).ant-popover .ant-popover-inner {
   background-color: transparent;
   box-shadow: none;
 }
+
 /* Added by Om Shrivastava on 09-06-23
 Reason : When popup is shown than its overlap in header page */
 
@@ -327,44 +342,49 @@ Reason : When popup is shown than its overlap in header page */
      margin-top: 2%;
   }
 } */
-.ant-select-selector{
-  padding: 0 3px  !important;
+.ant-select-selector {
+  padding: 0 3px !important;
   /* Modified by Yuvraj Sahu on 19-06-2023
   Reason - to change border color */
   border-color: white !important;
   /* End of addition by yuvraj Sahu on 19-06-2023 */
-} 
+}
 
 /* Modification and addition by Om Shrivastava on 10-07-23 Reason : Need to fix the cursor in first position */
-.ant-select-selection-search{
-  inset-inline-start:1px !important;
+.ant-select-selection-search {
+  inset-inline-start: 1px !important;
 }
+
 /*End of  Modification and addition by Om Shrivastava on 10-07-23 Reason : Need to fix the cursor in first position */
 
 /* Modification and addition by Om Shrivastava on 24-07-23 Reason : Need to set the color of read more read less*/
 .react-read-more-read-less,
 .react-read-more-read-less-more {
-    color: blue !important;
-    text-decoration: underline;
+  color: blue !important;
+  text-decoration: underline;
 }
+
 /*End of  Modification and addition by Om Shrivastava on 24-07-23 Reason : Need to set the color of read more read less*/
 
 @media screen and (max-width: 1100px) {
-  #pot{
-     margin-top: 1.5%;
+  #pot {
+    margin-top: 1.5%;
   }
 }
+
 @media screen and (max-width: 820px) {
-  #pot{
-     margin-top: 2%;
+  #pot {
+    margin-top: 2%;
   }
 }
+
 @media screen and (max-width: 420px) {
-  #pot{
-     margin-top: 9%;
+  #pot {
+    margin-top: 9%;
   }
 }
-  /* End of addition by Om Shrivastava on 09-06-23 */
+
+/* End of addition by Om Shrivastava on 09-06-23 */
 
 /* added by - Suman sahu On 09/06/2023
    reason - remove the blue reflection of links and button in the mobile view */
@@ -373,8 +393,9 @@ textarea,
 button,
 select,
 a {
-    -webkit-tap-highlight-color: transparent;
+  -webkit-tap-highlight-color: transparent;
 }
+
 /* end of addition 09/06/2023 */
 
 /* added by - Suman sahu On 11/06/2023
@@ -386,45 +407,44 @@ a {
 
 /* added by - Rohan kansari On 25/08/2023
    reason - To change hover effect of close btn */
-   
-.ant-modal .ant-modal-close:hover{
-    background-color: transparent !important;
+
+.ant-modal .ant-modal-close:hover {
+  background-color: transparent !important;
 }
 
 /* added by - Suman sahu On 12/06/2023
    reason - adjust size of antd Modal in dashboard */
 
-@media screen and (max-width:500px){
-	/* Added by Rohan kansari - 18/7/23
+@media screen and (max-width:500px) {
+
+  /* Added by Rohan kansari - 18/7/23
      Reason - To remove padding in antd model */
-  .ant-modal .ant-modal-content{
+  .ant-modal .ant-modal-content {
     padding: 10px 8px !important;
   }
 
-  .ant-modal .ant-modal-close{
+  .ant-modal .ant-modal-close {
     inset-inline-end: 5px !important;
   }
 
-  .ant-modal .ant-modal-body{
+  .ant-modal .ant-modal-body {
     overflow: auto;
   }
 
- 
+
 }
+
 /* end of addition 12/06/2023 */
 
 /* Modified by ROhan kansari -  20/8/23
    Reason - To style date input text */
 
-.react-date-picker__inputGroup__input{
+.react-date-picker__inputGroup__input {
   font-size: var(--font-size-sm) !important;
 }
 
-.react-date-picker__inputGroup__leadingZero{
- font-size: var(--font-size-sm) !important;
+.react-date-picker__inputGroup__leadingZero {
+  font-size: var(--font-size-sm) !important;
 }
 
 /* ENd of code - Rohan kansari - 20/8/23 */
-
-
-

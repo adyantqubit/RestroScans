@@ -90,6 +90,7 @@ export default function OfferItem() {
           </div>
           <button type="button" className="desk-action" onClick={addDish}>Add</button>
         </div>
+        <div className={style.offerTableScroll} tabIndex={0} aria-label="Offer dishes table">
         <table className={style.table}>
           <thead>
             <tr>
@@ -124,6 +125,7 @@ export default function OfferItem() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   );

@@ -594,3 +594,15 @@
   .ra-heading, .ra-table-title, .ra-filters { flex-wrap: wrap; }
   .ra-filters > *, .ra-search { min-width: 0; max-width: 100%; }
 }
+
+/* List view: keep date and search controls inside the report card. */
+@media (max-width: 760px) {
+  .ra-page .ra-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .ra-page .ra-filters label { min-width: 0; max-width: 100%; }
+  .ra-page .ra-filters .ra-search, .ra-page .ra-filters .ra-source { grid-column: 1 / -1; min-width: 0; }
+  .ra-page .ra-filters .inDate, .ra-page .ra-filters input, .ra-page .ra-filters select { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+  .ra-page .ra-filters .inDateNative { width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
+  .ra-page .ra-filters .inDate > input[type="text"] { padding-right: 30px !important; }
+  .ra-page .ra-table-scroll { overflow-x: auto; }
+}
+@media (max-width: 360px) { .ra-page .ra-filters { grid-template-columns: minmax(0, 1fr); } }

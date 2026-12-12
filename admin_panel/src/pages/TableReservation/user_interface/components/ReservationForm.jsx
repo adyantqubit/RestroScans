@@ -150,7 +150,7 @@ export default function ReservationForm({ embedded = false, record = null, onSav
   const fields = (
     <form className={style.form} onSubmit={save}>
       <div className={style.field}>
-        <label className="req" htmlFor="booking-name">Guest</label>
+        <label className="req" htmlFor="booking-name">Guest Name</label>
         <input id="booking-name" value={form.name} maxLength={255} onChange={(event) => setField("name", event.target.value)} />
       </div>
       <div className={style.field}>

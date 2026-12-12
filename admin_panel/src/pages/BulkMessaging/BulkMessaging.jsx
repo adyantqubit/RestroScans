@@ -11,6 +11,8 @@ export default function BulkMessaging() {
   const [slots, setSlots] = useState(EMPTY);
   const [broadcasts, setBroadcasts] = useState([]);
   const [recipients, setRecipients] = useState(0);
+  const [recipientList, setRecipientList] = useState(null);
+  const [recipientQuery, setRecipientQuery] = useState('');
   const [accountReady, setAccountReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -22,6 +24,7 @@ export default function BulkMessaging() {
     setTemplates(next);
     setBroadcasts(data.results || []);
     setRecipients(data.recipient_count || 0);
+    setRecipientList(Array.isArray(data.recipients) ? data.recipients : null);
     setAccountReady(Boolean(data.account_ready));
     setSlots((current) => ({
       ...current,
@@ -30,12 +33,14 @@ export default function BulkMessaging() {
     setKind((current) => (next.some((item) => item.id === current) ? current : (next[0]?.id || 'offer')));
   }).catch((err) => {
     setBroadcasts([]);
+    setRecipientList(null);
     setError(err.response?.data?.error || err.userMessage || 'Customer messages could not be loaded.');
   });
 
   useEffect(() => { loadBroadcasts(); }, []);
 
   const selected = templates.find((item) => item.id === kind) || templates[0];
+  const visibleRecipients = (recipientList || []).filter((row) => `${row.name} ${row.phone}`.toLowerCase().includes(recipientQuery.trim().toLowerCase()));
 
   const sendBroadcast = async (event) => {
     event.preventDefault();
@@ -96,6 +101,17 @@ export default function BulkMessaging() {
           </div>
         </form>
       </>}
+    </section>
+    <section className="rs-expenses-card rs-broadcast-recipients">
+      <h2>Customers ({recipients})</h2>
+      <p>Preview of saved customer numbers included in the broadcast. Searching this list does not change who receives the message.</p>
+      <label className="rs-broadcast-search">Search customers
+        <input type="search" value={recipientQuery} onChange={(event) => setRecipientQuery(event.target.value)} placeholder="Name or mobile number" />
+      </label>
+      <div className="rs-expenses-scroll rs-broadcast-list"><table><thead><tr><th>Customer Name</th><th>Mobile Number</th></tr></thead><tbody>
+        {visibleRecipients.map((row) => <tr key={row.phone}><td>{row.name}</td><td>{row.phone}</td></tr>)}
+        {!visibleRecipients.length && <tr><td colSpan={2}>{recipientList === null ? 'Customer list unavailable. Refresh after updating the server.' : recipientList.length ? 'No matching customers.' : 'No customers with a valid mobile number.'}</td></tr>}
+      </tbody></table></div>
     </section>
     <section className="rs-expenses-card">
       <h2>Sent messages</h2>

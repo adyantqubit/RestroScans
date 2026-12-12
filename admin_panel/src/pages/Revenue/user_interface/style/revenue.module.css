@@ -207,3 +207,16 @@
     font-size: 1rem;
   }
 }
+
+/* Mobile only: no nested fixed-height scroller or oversized revenue cards. */
+@media (max-width: 600px) {
+  :global(.workspace) .Container { height: auto !important; min-height: 0; overflow: visible !important; min-width: 0; }
+  :global(.workspace) .Container .Restaurant_dashboard_section { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  :global(.workspace) .Container .revenue_main_section,
+  :global(.workspace) .Container .revenue_first_div,
+  :global(.workspace) .Container .revenue_second_div { grid-template-columns: minmax(0, 1fr) !important; min-width: 0; padding: 0; }
+  :global(.workspace) .Container .revenue_container, :global(.workspace) .Container .dashboard_container { min-width: 0; max-width: 100%; height: auto; box-sizing: border-box; }
+  .total_revenue { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .btn_div { width: 100%; margin: 10px 0; }
+  :global(.workspace) .Container .order_report_btn, :global(.workspace) .Container .item_report_btn { width: 100%; min-height: 40px; height: auto !important; white-space: normal; padding: 8px 10px !important; }
+}

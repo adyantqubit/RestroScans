@@ -773,3 +773,34 @@
   .toolbar, .sizes { flex-wrap: wrap; }
 }
 @media screen and (max-width: 360px) { .waiterDesk .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Shared mobile ordering: intrinsic card height and one continuous cart scroll. */
+@media (max-width: 980px) {
+  .desk:not(.waiterDesk) { height: auto; min-height: 0; grid-template-rows: auto auto; align-items: start; }
+  .desk:not(.waiterDesk) .menuPane { padding: 12px; min-height: 0; overflow: visible; }
+  .desk:not(.waiterDesk) .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: stretch; align-content: start; max-height: 420px; height: auto; overflow: auto; padding: 0 2px 2px 0; }
+  .desk:not(.waiterDesk) .card { display: flex; flex-direction: column; min-width: 0; height: auto; min-height: 0; padding: 10px; box-sizing: border-box; overflow-wrap: anywhere; }
+  .desk:not(.waiterDesk) .price { margin-top: auto; }
+  .desk:not(.waiterDesk) .sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 65px), 1fr)); flex-shrink: 0; }
+  .desk:not(.waiterDesk) .sizes button { height: auto; min-height: 40px; min-width: 0; padding: 5px; white-space: normal; color: var(--on-color, #fff); background: var(--button-primary, var(--primary-color)); }
+  .desk:not(.waiterDesk) .sizes button:disabled { opacity: .55; }
+  .desk:not(.waiterDesk) .ticket { padding: 12px; }
+  .desk:not(.waiterDesk) .lines { flex: 0 0 auto; max-height: none; overflow: visible; }
+  .desk .toolbar, .desk .chips, .desk .search, .desk .ticketHeader, .desk .field, .desk .totals, .desk .place, .desk .customerDetails { flex-shrink: 0; min-width: 0; }
+  .desk .chips > button { flex: 0 0 auto; }
+  .desk .line { grid-template-columns: minmax(0, 1fr) auto; }
+  .desk .lineName, .desk .lineMeta { overflow-wrap: anywhere; }
+  .desk .field input, .desk .field select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .desk .field label { display: block; }
+}
+@media (max-width: 800px) {
+  .waiterDesk.mobileCartOpen .ticket { display: block; min-height: 0; max-height: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  .waiterDesk .ticketHeader { top: 0; }
+  .waiterDesk .lines { display: block; height: auto; min-height: 60px; max-height: none; overflow: visible; }
+  .waiterDesk .field, .waiterDesk .customerDetails { position: static; height: auto; }
+  .waiterDesk .place { position: static; display: block; width: 100%; }
+  .waiterDesk .customerDetails .field { margin-top: 8px; }
+}
+@media (max-width: 360px) {
+  .desk:not(.waiterDesk) .grid { grid-template-columns: minmax(0, 1fr); }
+}

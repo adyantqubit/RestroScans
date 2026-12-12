@@ -55,6 +55,7 @@ class CustomerBroadcastAPI(APIView):
             'account_ready': account_ready(),
             'restaurant_name': _restaurant_name(request),
             'recipient_count': len(phones),
+            'recipients': [{'name': name, 'phone': phone} for phone, name in phones],
             'templates': templates,
             'results': [{
                 'id': row.id,

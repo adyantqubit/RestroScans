@@ -867,3 +867,10 @@
   .rs-expenses .rs-expenses-scroll { overflow-x: auto; }
   .rs-expenses .rs-expenses-grid > *, .rs-expenses .rs-expenses-filters > * { min-width: 0; max-width: 100%; }
 }
+
+/* Read-only Bulk Messaging customer preview; reuse the existing expenses table. */
+.rs-expenses .rs-broadcast-search { display: grid; gap: 6px; margin: 12px 0; max-width: 420px; }
+.rs-expenses .rs-broadcast-search input { width: 100%; min-width: 0; box-sizing: border-box; }
+.rs-expenses .rs-broadcast-list { max-height: 380px; overflow: auto; }
+.rs-expenses .rs-broadcast-list table { min-width: 250px; table-layout: fixed; }
+.rs-expenses .rs-broadcast-list td { overflow-wrap: anywhere; }

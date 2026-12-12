@@ -82,8 +82,19 @@ def invoice_url(request, obj):
     return request.build_absolute_uri(obj.invoice_file.url)
 
 
-def expense_data(obj, request=None):
-    return {'id': obj.pk, 'category_id': obj.category_id, 'category': obj.category.name,
+def expense_display_ranks():
+    """Tenant-local display sequence across all expense and payroll entries."""
+    entries = []
+    for kind, model in (('expense', RestaurantExpense), ('salary', StaffSalaryPayment), ('advance', StaffSalaryAdvance)):
+        entries.extend((created_at, kind, pk) for pk, created_at in model.objects.order_by().values_list('pk', 'created_at').iterator())
+    entries.sort()
+    return {(kind, pk): rank for rank, (_, kind, pk) in enumerate(entries, 1)}
+
+
+def expense_data(obj, request=None, display_rank=None):
+    if display_rank is None:
+        display_rank = expense_display_ranks()[('expense', obj.pk)]
+    return {'id': obj.pk, 'expense_number': f'EXP-{display_rank:03d}', 'category_id': obj.category_id, 'category': obj.category.name,
             'name': obj.name, 'expense_nature': obj.expense_nature, 'sub_type_id': obj.sub_type_id, 'sub_type': obj.sub_type.name if obj.sub_type_id else '',
             'party_name': obj.party_name, 'invoice_number': obj.invoice_number,
             'invoice_date': obj.invoice_date.isoformat() if obj.invoice_date else '',
@@ -231,8 +242,9 @@ class ExpensesAPI(APIView):
             total = qs.aggregate(value=Sum('amount'))['value'] or Decimal('0')
             page = max(1, int(request.query_params.get('page', 1)))
             page_size = min(100, max(1, int(request.query_params.get('page_size', 5))))
-            rows = qs[(page - 1) * page_size:page * page_size]
-            return Response({'results': [expense_data(e, request) for e in rows], 'count': count,
+            rows = list(qs[(page - 1) * page_size:page * page_size])
+            ranks = expense_display_ranks()
+            return Response({'results': [expense_data(e, request, ranks[('expense', e.pk)]) for e in rows], 'count': count,
                              'total_amount': str(total), 'page': page, 'page_size': page_size})
         except (ValueError, TypeError, OverflowError) as exc:
             return Response({'error': 'Invalid filter: ' + str(exc)}, status=400)
@@ -339,10 +351,11 @@ class ExpensePayrollSyncAPI(APIView):
         if end:
             payments = payments.filter(payment_date__lte=end)
             advances = advances.filter(date__lte=end)
+        ranks = expense_display_ranks()
         rows = []
         for p in payments:
-            rows.append({'id': 'salary-' + str(p.pk), 'employee': p.payroll.employee.name, 'employee_id': p.payroll.employee_id, 'kind': 'Salary Payment', 'amount': str(p.amount), 'date': str(p.payment_date), 'mode': p.payment_mode, 'month': f'{p.payroll.year}-{p.payroll.month:02d}', 'remark': p.remark, 'source': 'Staff & Payroll'})
+            rows.append({'id': 'salary-' + str(p.pk), 'expense_number': f"EXP-{ranks[('salary', p.pk)]:03d}", 'employee': p.payroll.employee.name, 'employee_id': p.payroll.employee_id, 'kind': 'Salary Payment', 'amount': str(p.amount), 'date': str(p.payment_date), 'mode': p.payment_mode, 'month': f'{p.payroll.year}-{p.payroll.month:02d}', 'remark': p.remark, 'source': 'Staff & Payroll'})
         for a in advances:
-            rows.append({'id': 'advance-' + str(a.pk), 'employee': a.employee.name, 'employee_id': a.employee_id, 'kind': 'Salary Advance', 'amount': str(a.amount), 'date': str(a.date), 'mode': 'Not recorded', 'month': a.date.strftime('%Y-%m'), 'remark': a.remark, 'source': 'Staff & Payroll'})
+            rows.append({'id': 'advance-' + str(a.pk), 'expense_number': f"EXP-{ranks[('advance', a.pk)]:03d}", 'employee': a.employee.name, 'employee_id': a.employee_id, 'kind': 'Salary Advance', 'amount': str(a.amount), 'date': str(a.date), 'mode': 'Not recorded', 'month': a.date.strftime('%Y-%m'), 'remark': a.remark, 'source': 'Staff & Payroll'})
         rows.sort(key=lambda r: (r['date'], r['id']), reverse=True)
         return Response({'results': rows, 'count': len(rows), 'total_amount': str(sum((Decimal(r['amount']) for r in rows), Decimal('0')))})

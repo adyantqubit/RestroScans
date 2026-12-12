@@ -700,7 +700,7 @@
 
 
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { QRCode } from 'react-qrcode-logo';
 import { listRestaurantFloors, createRestaurantFloor, deleteRestaurantFloor } from '../../api/tablesApi';
@@ -809,6 +809,14 @@ export default function Tables({ staffMode = false }) {
   const [floors, setFloors] = useState([]);
   const [selectedFloor, setSelectedFloor] = useState('');
   const [qrRow, setQrRow] = useState(null);
+  const qrPreviewRef = useRef(null);
+  useEffect(() => {
+    if (!qrRow || staffMode) return;
+    const frame = window.requestAnimationFrame(() => {
+      qrPreviewRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [qrRow, staffMode]);
   const [floorName, setFloorName] = useState('');
   const [saving, setSaving] = useState(false);
   const [floorBusy, setFloorBusy] = useState(false);
@@ -1174,7 +1182,7 @@ export default function Tables({ staffMode = false }) {
           {managerError && <p role="alert" style={{ color: '#b42318', marginBottom: 0 }}>{managerError}</p>}
         </div>
       )}
-      {!staffMode && qrRow && <div style={{ padding: 20, border: '1px solid #ddd', marginBottom: 15, textAlign: 'center' }}>
+      {!staffMode && qrRow && <div ref={qrPreviewRef} style={{ padding: 20, border: '1px solid #ddd', marginBottom: 15, textAlign: 'center', scrollMarginTop: 76 }}>
         <h3 style={{ marginBottom: 4 }}>{qrRow.floor_name || 'Ground Floor'}</h3>
         <h4 style={{ marginTop: 0 }}>Table {getTableNumber(qrRow.name) || qrRow.name}</h4>
         {qrMenuUrl(qrRow) ? (
@@ -1219,7 +1227,7 @@ export default function Tables({ staffMode = false }) {
               </td>
               <td>
                 <div className={style.rowActions}>
-                  {!staffMode && <button className={style.ghost} type="button" onClick={() => setQrRow(row)}>QR / Print</button>}
+                  {!staffMode && <button className={style.ghost} type="button" onClick={() => { if (qrRow === row) qrPreviewRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); else setQrRow(row); }}>QR / Print</button>}
                   <button className={style.ghost} type="button" onClick={() => staffMode ? editRow(row) : startEditTable(row)}>Edit</button>
                   <button className={style.danger} type="button" onClick={() => remove(row)}>Remove</button>
                 </div>

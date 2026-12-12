@@ -24,6 +24,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     gap: 16px;
     align-items: end;
+    margin-bottom: 16px;
 }
 
 .accounts .accountsFields>label,
@@ -170,3 +171,46 @@
         width: 100%;
     }
 }
+
+.accounts .accountsLedgerHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.accounts .accountsLedgerTotals {
+    margin: 16px 0;
+}
+
+.accounts .accountsLedgerNote,
+.accounts .accountsLedgerParty {
+    color: #6a7a90;
+    font-size: 12px;
+}
+
+.accounts .accountsLedgerParty {
+    display: block;
+}
+/* Ledger-only enhancements; shared Accounts sections remain unchanged. */
+.accounts .ledgerQuick { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.accounts .ledgerQuick button, .accounts .ledgerView, .accounts .ledgerReset button { background:#eef3fa; color:#203780; border:1px solid #d9e3ef; padding:8px 12px; border-radius:6px; }
+.accounts .ledgerReset { display:flex; align-items:flex-end; }
+.accounts .accountsLedgerTotals small { display:block; color:#64748b; font-size:12px; margin-top:5px; }
+.accounts .ledgerOut, .accounts .rs-expenses-summary-tile strong.ledgerOut { color:#b42318; }
+.accounts .ledgerIn, .accounts .rs-expenses-summary-tile strong.ledgerIn { color:#087443; }
+.accounts .ledgerDetail { border:1px solid #d9e3ef; border-radius:10px; padding:16px; margin-top:16px; }
+.accounts .ledgerDetail dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:0; }
+.accounts .ledgerDetail dt { color:#64748b; font-size:12px; }
+.accounts .ledgerDetail dd { margin:4px 0 0; overflow-wrap:anywhere; font-weight:600; }
+.accounts .ledgerPageSize { display:flex; justify-content:flex-end; margin-top:12px; }
+.accounts .ledgerPageSize select { width:auto; margin-left:8px; }
+
+/* Keep expanded transaction details directly beneath their ledger row. */
+.accounts .accountsTable .ledgerExpandedRow td { background: #e8eff7; }
+.accounts .accountsTable .ledgerDetailRow > td { padding: 8px 13px 12px; white-space: normal; background: #fff; }
+.accounts .ledgerDetailRow .ledgerDetail { margin-top: 0; }
+.accounts .ledgerDetailRow .ledgerDetail dl > div { min-width: 0; }
+.accounts .ledgerDetailRow .ledgerDetail dd { white-space: normal; }

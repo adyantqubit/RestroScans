@@ -123,3 +123,19 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Offer dishes: retain all prices and actions inside the card. */
+.offerTableScroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
+@media (max-width: 600px) {
+  .offerTableScroll .table { width: 100%; min-width: 0; table-layout: fixed; }
+  .offerTableScroll .table th, .offerTableScroll .table td { padding: 9px 4px; overflow-wrap: anywhere; white-space: normal; }
+  .offerTableScroll .table th:first-child { width: 29%; }
+  .offerTableScroll .table th:nth-child(2), .offerTableScroll .table th:nth-child(3) { width: 24%; }
+  .offerTableScroll .table th:last-child { width: 23%; }
+  .offerTableScroll .price { display: block; margin: 0 0 3px; }
+  .offerTableScroll .rowActions { justify-content: center; }
+  .offerTableScroll .rowActions button { width: 100%; min-width: 0 !important; padding: 5px 3px !important; height: auto; min-height: 36px; white-space: normal; font-size: 12px; }
+  .addRow .field { flex: 1 1 0; }
+  .addRow select { width: 100%; min-width: 0; }
+}
+@media (max-width: 360px) { .offerTableScroll .table { min-width: 315px; } }
